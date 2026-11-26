@@ -97,7 +97,7 @@ export async function loadAdmin() {
 
 // ---------- realtime ----------
 const LIVE_TABLES = ['participants', 'cards', 'snapshots', 'feed', 'event_settings',
-                     'messages', 'table_assignments', 'scans', 'meetings'];
+                     'messages', 'table_assignments', 'scans', 'meetings', 'branches'];
 let channel = null;
 
 export function subscribe() {
@@ -119,6 +119,7 @@ function apply(table, { eventType, new: n, old: o }) {
   switch (table) {
     case 'participants': del ? S.participants.delete(o.id) : S.participants.set(n.id, n); break;
     case 'cards':        del ? S.cards.delete(o.id) : S.cards.set(n.id, n); break;
+    case 'branches':     if (!del) S.branches.set(n.id, n); break;
     case 'snapshots':    del ? (S.snapshots = S.snapshots.filter((s) => s.id !== o.id)) : upsertById(S.snapshots, n); break;
     case 'feed':         if (!del) { S.feed.unshift(n); S.feed.length = Math.min(S.feed.length, 40); } break;
     case 'messages':     if (!del) S.messages.push(n); break;

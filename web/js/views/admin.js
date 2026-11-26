@@ -11,6 +11,10 @@ async function rpc(name, args) {
   if (error) throw error;
   return data;
 }
+// Unsaved branch-name edits survive a realtime repaint (render is deferred only while a field has focus)
+const branchDrafts = {};
+const draftOf = (b, field) => branchDrafts[`${field}${b.id}`] ?? b[field];
+
 const refreshAdmin = async () => { await loadAdmin(); requestRender(); };
 
 export function renderAdmin(mode) {
@@ -59,6 +63,18 @@ function renderSetup(master, m) {
         <button data-act="stageSnapshot" class="bg-rose-600 text-white font-extrabold py-2 rounded-xl text-xs">📸 רגע מהבמה</button>
       </div>
       <p class="text-[11px] text-slate-500">ההגרלה וחלוקת הקלפים כוללות רק משתתפים שהתחברו (${[...S.participants.values()].filter((p) => p.auth_uid).length}). קלפים במערכת: ${S.cards.size}.</p>
+    `) : ''}
+
+    ${master ? box(`
+      <h3 class="font-black text-sm text-slate-900">🌳 שמות הפלגים</h3>
+      <p class="text-[11px] text-slate-500">שם מלא מופיע ברשימות, בכרטיסי ההזמנה ובתעודות. שם קצר (עד 12 תווים) מופיע בתגים, בשולחנות ובמסך האולם.</p>
+      ${[...S.branches.values()].sort((a, b) => a.id - b.id).map((b) => `
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full shrink-0" style="background:${esc(b.color)}"></span>
+          <input id="bName${b.id}" value="${esc(draftOf(b, 'name'))}" data-change="branchDraft" data-arg="${b.id}" maxlength="60" placeholder="שם מלא" class="flex-1 min-w-0 border border-slate-200 rounded-xl px-2 py-2 text-xs" />
+          <input id="bShort${b.id}" value="${esc(draftOf(b, 'short'))}" data-change="branchDraft" data-arg="${b.id}" maxlength="12" placeholder="שם קצר" class="w-24 border border-slate-200 rounded-xl px-2 py-2 text-xs font-bold" />
+          <button data-act="renameBranch" data-arg="${b.id}" class="bg-slate-800 text-white font-bold px-3 py-2 rounded-xl text-xs shrink-0">שמירה</button>
+        </div>`).join('')}
     `) : ''}
 
     ${box(`
@@ -270,6 +286,22 @@ Object.assign(actions, {
   async setRole(id, el) {
     try { await rpc('admin_set_role', { p_participant: id, p_role: el.value }); toast('ההרשאה עודכנה'); }
     catch (e) { fail(e); requestRender(); }
+  },
+
+  branchDraft(id, el) { branchDrafts[`${el.id.startsWith('bName') ? 'name' : 'short'}${id}`] = el.value; },
+
+  async renameBranch(id) {
+    const name = document.getElementById(`bName${id}`).value.trim();
+    const short = document.getElementById(`bShort${id}`).value.trim();
+    try {
+      await rpc('admin_rename_branch', { p_branch: parseInt(id, 10), p_name: name, p_short: short });
+      // realtime also delivers this, but update locally so the admin sees it even if the socket is down
+      const b = S.branches.get(parseInt(id, 10));
+      if (b) Object.assign(b, { name, short });
+      delete branchDrafts[`name${id}`]; delete branchDrafts[`short${id}`];
+      toast('שם הפלג עודכן');
+      requestRender();
+    } catch (e) { fail(e); }
   },
 
   async newViewerCode() {

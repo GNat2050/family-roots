@@ -75,6 +75,8 @@ const ERRORS = {
   NO_PLAYERS: 'אין עדיין משתתפים מחוברים לחלוקת קלפים.',
   BAD_PATH: 'העלאת התמונה נכשלה. נסו שוב.',
   SELF_ROLE: 'אי אפשר לשנות את ההרשאה של עצמך.',
+  BRANCH_NAME: 'שם הפלג: שם מלא עד 60 תווים ושם קצר עד 12 תווים, שניהם חובה.',
+  BRANCH_NOT_FOUND: 'הפלג לא נמצא. רעננו את המסך.',
 };
 export function errMsg(error) {
   const m = String(error?.message || error || '');
