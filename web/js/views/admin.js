@@ -1,6 +1,6 @@
 import { sb } from '../supabase.js';
 import { S, me, isMaster, loadAdmin, bshort, bname, fullName, scanCount, imgUrl, avatar } from '../store.js';
-import { esc, actions, toast, fail, openModal, download, hm, qrDataUrl, requestRender } from '../util.js';
+import { esc, actions, toast, fail, openModal, closeModal, download, hm, qrDataUrl, requestRender } from '../util.js';
 import { APP_URL } from '../config.js';
 
 const box = (inner) => `<div class="bg-white rounded-3xl p-4 card-shadow border border-slate-100 space-y-3">${inner}</div>`;
@@ -129,6 +129,7 @@ function renderSetup(master, m) {
               <span class="font-mono font-black tracking-widest" dir="ltr">${esc(codeOf(p.id))}</span>
               <span class="${p.auth_uid ? 'text-emerald-600' : 'text-slate-400'} font-bold">${p.auth_uid ? '● מחובר' : '○ לא התחבר'}</span>
               <span class="flex gap-1">
+                <button data-act="editParticipant" data-arg="${p.id}" class="bg-white border border-slate-200 px-2 py-1 rounded-lg font-bold">✏️ עריכה</button>
                 <button data-act="adjustScore" data-arg="${p.id}" class="bg-white border border-slate-200 px-2 py-1 rounded-lg font-bold">± נק׳</button>
                 <button data-act="resetCode" data-arg="${p.id}" class="bg-white border border-slate-200 px-2 py-1 rounded-lg font-bold">קוד חדש</button>
                 ${master && p.id !== m.id ? `
@@ -272,6 +273,54 @@ Object.assign(actions, {
     if (!confirm(`להנפיק קוד חדש ל${fullName(p)}? הטלפון הנוכחי שלו/ה יתנתק.`)) return;
     try { const code = await rpc('admin_reset_invite', { p_participant: id }); await refreshAdmin(); showCodes([{ name: fullName(p), code }]); }
     catch (e) { fail(e); }
+  },
+
+  // Name/age/branch are admin-only on purpose: age drives the minor protections
+  // (preset-only chat <16, parental consent <18), so players can't edit their own age.
+  editParticipant(id) {
+    const p = S.participants.get(id);
+    if (!p) return;
+    const master = isMaster();
+    const lbl = (t, el) => `<label class="block"><span class="text-[11px] font-bold text-slate-500 block mb-1">${t}</span>${el}</label>`;
+    const field = (fid, val, extra = '') => `<input id="${fid}" value="${esc(val ?? '')}" ${extra} class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm" />`;
+    openModal(`
+      <h3 class="font-black text-base text-slate-900 mb-3">✏️ עריכת ${esc(fullName(p))}</h3>
+      <div class="space-y-2">
+        <div class="grid grid-cols-2 gap-2">
+          ${lbl('שם פרטי', field('eFirst', p.first_name, 'maxlength="40"'))}
+          ${lbl('שם משפחה', field('eLast', p.last_name, 'maxlength="40"'))}
+          ${lbl('גיל', field('eAge', p.age, 'type="number" min="1" max="120"'))}
+          ${lbl('פלג', `<select id="eBranch" ${master ? '' : 'disabled'} class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold">
+            ${[...S.branches.values()].sort((a, b) => a.id - b.id).map((b) => `<option value="${b.id}" ${b.id === p.branch_id ? 'selected' : ''}>${esc(b.short)}</option>`).join('')}
+          </select>`)}
+        </div>
+        ${lbl('מיקום בעץ', field('eGen', p.generation, 'maxlength="80"'))}
+        ${lbl('מקצוע / עיסוק', field('eProf', p.profession, 'maxlength="80"'))}
+        ${lbl('שירות / מסגרת', field('eArmy', p.army, 'maxlength="80"'))}
+        <p class="text-[11px] text-slate-500">שינוי גיל משנה מיד את ההגבלות: מתחת ל-16 צ׳ט בהודעות מוכנות בלבד וללא רשתות חברתיות, ומתחת ל-18 נדרש אישור הורה.</p>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button data-act="saveParticipant" data-arg="${p.id}" class="bg-indigo-600 text-white font-extrabold py-2.5 rounded-xl text-xs">שמירה</button>
+          <button data-act="closeModal" class="bg-slate-200 text-slate-800 font-bold py-2.5 rounded-xl text-xs">ביטול</button>
+        </div>
+      </div>`);
+  },
+
+  async saveParticipant(id) {
+    const v = (fid) => document.getElementById(fid).value.trim();
+    const age = parseInt(v('eAge'), 10);
+    if (!v('eFirst')) { toast('נא למלא שם פרטי'); return; }
+    if (!(age >= 1 && age <= 120)) { toast('גיל לא תקין (1–120)'); return; }
+    try {
+      // Send every field: the RPC overwrites age/branch with defaults when they're missing
+      await rpc('admin_upsert_participant', { p: {
+        id, first_name: v('eFirst'), last_name: v('eLast'), age,
+        branch_id: parseInt(document.getElementById('eBranch').value, 10),
+        generation: v('eGen'), profession: v('eProf'), army: v('eArmy'),
+      } });
+      closeModal();
+      await refreshAdmin();
+      toast('הפרטים עודכנו');
+    } catch (e) { fail(e); }
   },
 
   async adjustScore(id) {
