@@ -17,7 +17,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Pinned: "latest" hits the unauthenticated GitHub API rate limit, and a fixed version is reproducible
+          version: 3.4.0
 
       # Applies only migrations not yet recorded in supabase_migrations.schema_migrations
       - name: supabase db push
