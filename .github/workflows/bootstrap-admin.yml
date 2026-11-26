@@ -1,0 +1,47 @@
+name: Bootstrap admin (run once)
+
+on:
+  workflow_dispatch:
+    inputs:
+      first_name: { description: 'שם פרטי של המנהל הראשי', required: true }
+      last_name:  { description: 'שם משפחה', required: false, default: '' }
+      age:        { description: 'גיל', required: true, default: '40' }
+      branch:     { description: 'פלג (1-4)', required: true, default: '1' }
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets and code format
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          MASTER_CODE: ${{ secrets.MASTER_CODE }}
+          TV_CODE: ${{ secrets.TV_CODE }}
+        run: |
+          # Same alphabet as gen_invite_code(): no I, O, 0, 1
+          re='^[A-HJ-NP-Z2-9]{6}$'
+          [ -n "$SUPABASE_DB_URL" ] || { echo "::error::Missing secret SUPABASE_DB_URL"; exit 1; }
+          [[ "${MASTER_CODE^^}" =~ $re ]] || { echo "::error::MASTER_CODE must be 6 chars from A-Z/2-9 without I,O,0,1"; exit 1; }
+          [[ "${TV_CODE^^}" =~ $re ]]     || { echo "::error::TV_CODE must be 6 chars from A-Z/2-9 without I,O,0,1"; exit 1; }
+          [ "${MASTER_CODE^^}" != "${TV_CODE^^}" ] || { echo "::error::MASTER_CODE and TV_CODE must differ"; exit 1; }
+
+      - name: Install psql if missing
+        run: command -v psql || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+
+      - name: Create master admin + TV code
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          MASTER_CODE: ${{ secrets.MASTER_CODE }}
+          TV_CODE: ${{ secrets.TV_CODE }}
+          FIRST_NAME: ${{ inputs.first_name }}
+          LAST_NAME: ${{ inputs.last_name }}
+          AGE: ${{ inputs.age }}
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
+            -v first_name="$FIRST_NAME" -v last_name="$LAST_NAME" \
+            -v age="$AGE" -v branch="$BRANCH" \
+            -v master_code="$MASTER_CODE" -v tv_code="$TV_CODE" \
+            -f supabase/bootstrap/admin.sql

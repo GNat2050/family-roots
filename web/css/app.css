@@ -1,0 +1,24 @@
+* { font-family: 'Heebo', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+body { color: #0f172a; overscroll-behavior-y: contain; }
+#appHeader { padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)); }
+#bottomNav { padding-bottom: calc(0.375rem + env(safe-area-inset-bottom, 0px)); }
+.nav-btn { display: flex; flex-direction: column; align-items: center; padding: 0.25rem 0; border-radius: 0.75rem;
+           font-size: 10px; font-weight: 700; color: #64748b; }
+.nav-btn.active { color: #4338ca; background: #eef2ff; }
+.card-shadow { box-shadow: 0 10px 25px -5px rgba(15,23,42,.08), 0 4px 10px -2px rgba(15,23,42,.04); }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+@keyframes pulseGlow { 0%,100% { box-shadow: 0 0 0 0 rgba(99,102,241,.4); } 50% { box-shadow: 0 0 0 10px rgba(99,102,241,0); } }
+.pulse-glow { animation: pulseGlow 2.2s infinite; }
+@keyframes tickerMove { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+.ticker-text { display: inline-block; white-space: nowrap; animation: tickerMove 30s linear infinite; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
+button:disabled { opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .pulse-glow, .ticker-text, .animate-ping { animation: none !important; } }
+
+/* Hall screen: use the whole projector width */
+body.tv-mode { max-width: none; background: #020617; border: 0; }
+body.tv-mode #appContainer { padding-top: 1.25rem; }
+/* Hall-screen device (viewer code): no app chrome at all */
+body.tv-kiosk #appHeader, body.tv-kiosk #bottomNav { display: none !important; }
+body.tv-kiosk #appContainer { padding: 1.5rem 2rem; }

@@ -1,0 +1,3 @@
+# Minimal Supabase CLI config. Migrations in ./migrations are applied by
+# .github/workflows/deploy-db.yml with `supabase db push --db-url ...`.
+project_id = "family-roots"

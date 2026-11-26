@@ -1,0 +1,338 @@
+import { sb } from '../supabase.js';
+import { S, me, isMaster, loadAdmin, bshort, bname, fullName, scanCount, imgUrl, avatar } from '../store.js';
+import { esc, actions, toast, fail, openModal, download, hm, qrDataUrl, requestRender } from '../util.js';
+import { APP_URL } from '../config.js';
+
+const box = (inner) => `<div class="bg-white rounded-3xl p-4 card-shadow border border-slate-100 space-y-3">${inner}</div>`;
+const inp = (id, ph, extra = '') => `<input id="${id}" placeholder="${ph}" ${extra} class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm" />`;
+
+async function rpc(name, args) {
+  const { data, error } = await sb.rpc(name, args);
+  if (error) throw error;
+  return data;
+}
+const refreshAdmin = async () => { await loadAdmin(); requestRender(); };
+
+export function renderAdmin(mode) {
+  const m = me();
+  const master = isMaster();
+  return `
+    <div class="space-y-4">
+      <div class="bg-slate-900 text-white rounded-3xl p-4 shadow-md">
+        <span class="bg-amber-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full">
+          ${master ? '👑 מנהל ראשי' : `🛡️ מוביל/ת ${esc(bshort(m.branch_id))}`}
+        </span>
+        <h2 class="font-black text-base mt-1">${esc(fullName(m))}</h2>
+      </div>
+      <div class="grid grid-cols-2 gap-2 bg-slate-200 p-1 rounded-2xl">
+        <a href="#admin"  class="py-2 rounded-xl text-xs font-black text-center ${mode === 'setup' ? 'bg-white text-slate-900 shadow' : 'text-slate-600'}">⚙️ הקמה וסבבים</a>
+        <a href="#export" class="py-2 rounded-xl text-xs font-black text-center ${mode === 'export' ? 'bg-white text-slate-900 shadow' : 'text-slate-600'}">🎁 תשורות והורדות</a>
+      </div>
+      ${mode === 'setup' ? renderSetup(master, m) : renderExport()}
+    </div>`;
+}
+
+function renderSetup(master, m) {
+  const s = S.settings;
+  const roster = [...S.participants.values()]
+    .filter((p) => master || p.branch_id === m.branch_id)
+    .sort((a, b) => a.branch_id - b.branch_id || a.first_name.localeCompare(b.first_name, 'he'));
+  const codeOf = (id) => S.invites.find((i) => i.participant_id === id)?.code || '—';
+  const connected = roster.filter((p) => p.auth_uid).length;
+  const viewerCodes = S.invites.filter((i) => i.kind === 'viewer');
+
+  return `
+    ${master ? box(`
+      <h3 class="font-black text-sm text-slate-900">⏱️ סבבים ושולחנות</h3>
+      <div class="grid grid-cols-3 gap-2 text-xs">
+        <label class="block"><span class="font-bold text-slate-500 block mb-1">דקות לסבב</span>
+          <input id="cfgDuration" type="number" min="1" max="60" value="${s.round_duration_min}" class="w-full border border-slate-200 rounded-xl px-2 py-2 font-bold" /></label>
+        <label class="block"><span class="font-bold text-slate-500 block mb-1">מקס׳ לפלג בשולחן</span>
+          <input id="cfgMaxBranch" type="number" min="1" max="10" value="${s.max_per_branch_per_table}" class="w-full border border-slate-200 rounded-xl px-2 py-2 font-bold" /></label>
+        <label class="block"><span class="font-bold text-slate-500 block mb-1">אנשים בשולחן</span>
+          <input id="cfgTableSize" type="number" min="2" max="20" value="${s.table_size}" class="w-full border border-slate-200 rounded-xl px-2 py-2 font-bold" /></label>
+      </div>
+      <button data-act="startRound" class="w-full bg-emerald-600 text-white font-extrabold py-3 rounded-xl text-sm shadow">🚀 הזנקת סבב #${s.round_number + 1} והגרלת שולחנות</button>
+      <div class="grid grid-cols-3 gap-2">
+        <button data-act="endRound" class="bg-slate-200 text-slate-800 font-bold py-2 rounded-xl text-xs">⏹️ סיום סבב</button>
+        <button data-act="dealCards" class="bg-amber-500 text-slate-950 font-extrabold py-2 rounded-xl text-xs">🃏 חלוקת קלפים</button>
+        <button data-act="stageSnapshot" class="bg-rose-600 text-white font-extrabold py-2 rounded-xl text-xs">📸 רגע מהבמה</button>
+      </div>
+      <p class="text-[11px] text-slate-500">ההגרלה וחלוקת הקלפים כוללות רק משתתפים שהתחברו (${[...S.participants.values()].filter((p) => p.auth_uid).length}). קלפים במערכת: ${S.cards.size}.</p>
+    `) : ''}
+
+    ${box(`
+      <h3 class="font-black text-sm text-slate-900">➕ הוספת משתתף</h3>
+      <div class="grid grid-cols-2 gap-2">
+        ${inp('nFirst', 'שם פרטי')}${inp('nLast', 'שם משפחה')}
+        ${inp('nAge', 'גיל', 'type="number" min="1" max="120"')}
+        <select id="nBranch" ${master ? '' : 'disabled'} class="border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold">
+          ${[...S.branches.values()].map((b) => `<option value="${b.id}" ${b.id === m.branch_id ? 'selected' : ''}>${esc(b.short)}</option>`).join('')}
+        </select>
+      </div>
+      ${inp('nGen', 'מיקום בעץ (למשל: דור 3 • נכד לסבא אברהם)')}
+      ${inp('nProf', 'מקצוע / עיסוק')}
+      ${inp('nHobbies', 'תחביבים, מופרדים בפסיק')}
+      ${inp('nFact', 'עובדה מפתיעה ראשונה')}
+      <button data-act="addParticipant" class="w-full bg-indigo-600 text-white font-extrabold py-2.5 rounded-xl text-sm">שמירה והנפקת קוד</button>
+    `)}
+
+    ${box(`
+      <h3 class="font-black text-sm text-slate-900">📥 ייבוא משתתפים (העתק-הדבק מאקסל)</h3>
+      <p class="text-[11px] text-slate-500">שורה לכל משתתף, עמודות מופרדות בפסיק או בטאב:<br/>
+        <code class="bg-slate-100 px-1 rounded">שם פרטי, שם משפחה, גיל, פלג (1-4), מקצוע, תחביבים מופרדים ב-;</code></p>
+      <textarea id="csvPeople" rows="4" dir="rtl" placeholder="יעל, מזרחי, 14, 2, תלמידה, ריקוד;שחייה" class="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-mono"></textarea>
+      <button data-act="importPeople" class="w-full bg-slate-800 text-white font-extrabold py-2 rounded-xl text-xs">ייבוא</button>
+    `)}
+
+    ${master ? box(`
+      <h3 class="font-black text-sm text-slate-900">🃏 ייבוא קלפים</h3>
+      <p class="text-[11px] text-slate-500">כל סדרה = 4 קלפים עם אותו שם סדרה. לכ-50 משתתפים צריך 35–40 סדרות.<br/>
+        <code class="bg-slate-100 px-1 rounded">סדרה, כותרת הקלף, פלג (1-4), תגית, רמז</code></p>
+      <textarea id="csvCards" rows="4" dir="rtl" placeholder="חתונות במשפחה, החופה בצפת, 1, חגיגות, 1972 – החתונה הראשונה בצפון" class="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-mono"></textarea>
+      <button data-act="importCards" class="w-full bg-slate-800 text-white font-extrabold py-2 rounded-xl text-xs">ייבוא קלפים</button>
+    `) : ''}
+
+    ${box(`
+      <div class="flex items-center justify-between">
+        <h3 class="font-black text-sm text-slate-900">📋 משתתפים (${roster.length})</h3>
+        <span class="text-[11px] font-bold text-emerald-700">מחוברים: ${connected}</span>
+      </div>
+      <div class="space-y-1.5 max-h-[28rem] overflow-y-auto">
+        ${roster.map((p) => `
+          <div class="text-xs bg-slate-50 p-2 rounded-xl border border-slate-100">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <span class="font-extrabold">${esc(fullName(p))}</span>
+                <span class="text-slate-400"> • ${p.age} • ${esc(bshort(p.branch_id))}</span>
+                ${p.role !== 'player' ? `<span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 rounded font-black">${p.role === 'master' ? 'מנהל' : 'מוביל פלג'}</span>` : ''}
+              </div>
+              <span class="font-bold text-indigo-600 shrink-0">${p.score} נק׳</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 mt-1.5">
+              <span class="font-mono font-black tracking-widest" dir="ltr">${esc(codeOf(p.id))}</span>
+              <span class="${p.auth_uid ? 'text-emerald-600' : 'text-slate-400'} font-bold">${p.auth_uid ? '● מחובר' : '○ לא התחבר'}</span>
+              <span class="flex gap-1">
+                <button data-act="adjustScore" data-arg="${p.id}" class="bg-white border border-slate-200 px-2 py-1 rounded-lg font-bold">± נק׳</button>
+                <button data-act="resetCode" data-arg="${p.id}" class="bg-white border border-slate-200 px-2 py-1 rounded-lg font-bold">קוד חדש</button>
+                ${master && p.id !== m.id ? `
+                  <select data-change="setRole" data-arg="${p.id}" class="bg-white border border-slate-200 px-1 py-1 rounded-lg font-bold">
+                    <option value="player" ${p.role === 'player' ? 'selected' : ''}>שחקן</option>
+                    <option value="branch_lead" ${p.role === 'branch_lead' ? 'selected' : ''}>מוביל</option>
+                    <option value="master" ${p.role === 'master' ? 'selected' : ''}>מנהל</option>
+                  </select>` : ''}
+              </span>
+            </div>
+          </div>`).join('')}
+      </div>
+    `)}
+
+    ${master ? box(`
+      <h3 class="font-black text-sm text-slate-900">📺 קוד למסך האולם</h3>
+      <p class="text-[11px] text-slate-500">פותחים את האפליקציה בלפטופ שמחובר למקרן ונכנסים עם הקוד. המסך רואה הכול ולא יכול לשנות כלום.</p>
+      ${viewerCodes.map((v) => `<div class="text-sm"><span class="font-mono font-black tracking-widest" dir="ltr">${esc(v.code)}</span> • ${esc(v.label)}</div>`).join('')}
+      <button data-act="newViewerCode" class="w-full bg-cyan-800 text-white font-extrabold py-2 rounded-xl text-xs">קוד מסך נוסף</button>
+    `) : ''}`;
+}
+
+function renderExport() {
+  return `
+    ${box(`
+      <h3 class="font-black text-base text-slate-900">🎁 הורדות</h3>
+      ${[
+        ['exportInvites', '🎟️ כרטיסי הזמנה להדפסה', 'שם, קוד אישי ו-QR שמכניס ישר לאפליקציה', 'from-indigo-600 to-purple-700 text-white'],
+        ['exportBook', '📖 ספר זיכרונות (HTML)', 'גביעים, טבלת משתתפים וכל תמונות האלבום', 'from-pink-600 to-rose-700 text-white'],
+        ['exportCerts', '🏅 תעודות הוקרה להדפסה', 'תעודה לכל משתתף עם התמונה וההישגים', 'from-amber-500 to-orange-600 text-slate-950'],
+        ['exportJson', '💾 גיבוי נתונים מלא (JSON)', 'לשמירה לפני מחיקת הנתונים מהשרת', 'from-slate-700 to-slate-900 text-white'],
+      ].map(([act, t, d, c]) => `
+        <button data-act="${act}" class="w-full bg-gradient-to-l ${c} font-extrabold py-3.5 px-4 rounded-2xl text-xs shadow-md text-right">
+          <div>${t}</div><div class="text-[10px] opacity-80 font-normal mt-0.5">${d}</div>
+        </button>`).join('')}
+      <p class="text-[11px] text-slate-500">התמונות מוטמעות בקובץ, כך שהספר והתעודות נשארים תקינים גם אחרי מחיקת הנתונים מהשרת.</p>
+    `)}
+    ${box(`
+      <h3 class="font-black text-sm text-slate-900">📜 יומן פעולות</h3>
+      <div class="space-y-1.5 text-[11px] text-slate-600 max-h-80 overflow-y-auto">
+        ${S.audit.map((l) => `<div class="bg-slate-50 p-2 rounded-xl border border-slate-100"><span class="font-mono text-slate-400">[${hm(l.created_at)}]</span> <strong>${esc(l.actor)}:</strong> ${esc(l.action)}</div>`).join('') || 'אין עדיין פעולות'}
+      </div>
+    `)}`;
+}
+
+// ---------- CSV helpers ----------
+const splitRow = (line) => line.split(line.includes('\t') ? '\t' : ',').map((x) => x.trim());
+const lines = (id) => document.getElementById(id).value.split('\n').map((l) => l.trim()).filter(Boolean);
+
+function showCodes(rows) {
+  openModal(`
+    <h3 class="font-black text-base text-slate-900 mb-2">✅ קודים שהונפקו</h3>
+    <div class="space-y-1 max-h-[50vh] overflow-y-auto text-sm">
+      ${rows.map((r) => `<div class="flex justify-between border-b border-slate-100 py-1"><span>${esc(r.name)}</span><span class="font-mono font-black tracking-widest" dir="ltr">${esc(r.code || r.error || '')}</span></div>`).join('')}
+    </div>
+    <p class="text-[11px] text-slate-500 mt-2">כרטיסי הזמנה מודפסים: לשונית "תשורות והורדות".</p>
+    <button data-act="closeModal" class="w-full mt-3 bg-indigo-600 text-white font-extrabold py-2.5 rounded-xl text-xs">סגירה</button>`);
+}
+
+// ---------- image embedding for offline keepsakes ----------
+async function toDataUrl(url) {
+  if (!url || url.startsWith('data:')) return url;
+  try {
+    const blob = await (await fetch(url)).blob();
+    return await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
+  } catch { return ''; }
+}
+const docHead = (title, css) => `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:0;padding:24px}${css}</style></head><body>`;
+
+Object.assign(actions, {
+  async startRound() {
+    const v = (id) => parseInt(document.getElementById(id).value, 10);
+    try {
+      const r = await rpc('admin_start_round', { p_duration: v('cfgDuration') || 8, p_max_per_branch: v('cfgMaxBranch') || 2, p_table_size: v('cfgTableSize') || 8 });
+      toast(`סבב #${r.round} הוזנק: ${r.players} שחקנים ב-${r.tables} שולחנות`);
+    } catch (e) { fail(e); }
+  },
+  async endRound() { try { await rpc('admin_end_round'); toast('הסבב הסתיים'); } catch (e) { fail(e); } },
+  async dealCards() {
+    if (!confirm('לחלק מחדש את כל הקלפים בין המשתתפים המחוברים? חלוקה קיימת תוחלף.')) return;
+    try { toast(`הקלפים חולקו ל-${await rpc('admin_deal_cards')} שחקנים`); } catch (e) { fail(e); }
+  },
+  async stageSnapshot() {
+    const c = prompt('כיתוב לרגע מהבמה:', '📸 רגע מהבמה המרכזית');
+    if (c === null) return;
+    try { await rpc('admin_snapshot', { p_caption: c }); toast('הרגע נוסף לאלבום ולמסך'); } catch (e) { fail(e); }
+  },
+
+  async addParticipant() {
+    const v = (id) => document.getElementById(id).value.trim();
+    if (!v('nFirst')) { toast('נא למלא שם פרטי'); return; }
+    try {
+      const r = await rpc('admin_upsert_participant', { p: {
+        first_name: v('nFirst'), last_name: v('nLast'), age: parseInt(v('nAge'), 10) || 30,
+        branch_id: parseInt(v('nBranch'), 10), generation: v('nGen'), profession: v('nProf'),
+        hobbies: v('nHobbies').split(',').map((x) => x.trim()).filter(Boolean),
+        facts: v('nFact') ? [v('nFact')] : [],
+      } });
+      await refreshAdmin();
+      showCodes([{ name: `${v('nFirst')} ${v('nLast')}`, code: r.code }]);
+    } catch (e) { fail(e); }
+  },
+
+  async importPeople() {
+    const rows = lines('csvPeople');
+    if (!rows.length) return;
+    const out = [];
+    for (const line of rows) { // sequential: ~50 rows, keeps codes in input order
+      const [first, last, age, branch, prof, hobbies] = splitRow(line);
+      try {
+        const r = await rpc('admin_upsert_participant', { p: {
+          first_name: first, last_name: last || '', age: parseInt(age, 10) || 30,
+          branch_id: parseInt(branch, 10) || me().branch_id, profession: prof || '',
+          hobbies: (hobbies || '').split(';').map((x) => x.trim()).filter(Boolean),
+        } });
+        out.push({ name: `${first} ${last || ''}`, code: r.code });
+      } catch (e) { out.push({ name: `${first} ${last || ''}`, error: '⚠️ ' + (e.message || 'שגיאה').slice(0, 30) }); }
+    }
+    document.getElementById('csvPeople').value = '';
+    await refreshAdmin();
+    showCodes(out);
+  },
+
+  async importCards() {
+    const rows = lines('csvCards');
+    let ok = 0, bad = 0;
+    for (const line of rows) {
+      const [series, title, branch, tag, hint] = splitRow(line);
+      try {
+        if (!series || !title) throw new Error('missing');
+        await rpc('admin_add_card', { p_series: series, p_title: title, p_branch: parseInt(branch, 10) || 1, p_tag: tag || '', p_hint: hint || '' });
+        ok++;
+      } catch { bad++; }
+    }
+    document.getElementById('csvCards').value = '';
+    toast(`יובאו ${ok} קלפים${bad ? `, ${bad} שורות נכשלו` : ''}. זכרו לחלק קלפים מחדש.`);
+  },
+
+  async resetCode(id) {
+    const p = S.participants.get(id);
+    if (!confirm(`להנפיק קוד חדש ל${fullName(p)}? הטלפון הנוכחי שלו/ה יתנתק.`)) return;
+    try { const code = await rpc('admin_reset_invite', { p_participant: id }); await refreshAdmin(); showCodes([{ name: fullName(p), code }]); }
+    catch (e) { fail(e); }
+  },
+
+  async adjustScore(id) {
+    const p = S.participants.get(id);
+    const delta = parseInt(prompt(`תיקון ניקוד ל${fullName(p)} (למשל 50 או -30):`, ''), 10);
+    if (!delta) return;
+    const reason = prompt('סיבה (תירשם ביומן):', '') || 'תיקון ידני';
+    try { await rpc('admin_adjust_score', { p_participant: id, p_delta: delta, p_reason: reason }); toast('הניקוד עודכן'); }
+    catch (e) { fail(e); }
+  },
+
+  async setRole(id, el) {
+    try { await rpc('admin_set_role', { p_participant: id, p_role: el.value }); toast('ההרשאה עודכנה'); }
+    catch (e) { fail(e); requestRender(); }
+  },
+
+  async newViewerCode() {
+    try { await rpc('admin_create_viewer_code', { p_label: 'מסך אולם' }); await refreshAdmin(); } catch (e) { fail(e); }
+  },
+
+  // ---------- exports ----------
+  exportInvites() {
+    const people = [...S.participants.values()].sort((a, b) => a.branch_id - b.branch_id || a.first_name.localeCompare(b.first_name, 'he'));
+    const cards = people.map((p) => {
+      const code = S.invites.find((i) => i.participant_id === p.id)?.code;
+      if (!code) return '';
+      return `<div class="c"><img src="${qrDataUrl(`${APP_URL}#join/${code}`, 160)}"/><div>
+        <h2>${esc(fullName(p))}</h2><p>${esc(bname(p.branch_id))}</p>
+        <div class="code">${esc(code)}</div><small>סרקו את הקוד או היכנסו ל-${esc(APP_URL)} והקלידו את הקוד</small></div></div>`;
+    }).join('');
+    download('invites.html', docHead('כרטיסי הזמנה',
+      `.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}.c{display:flex;gap:12px;align-items:center;border:2px dashed #6366f1;border-radius:14px;padding:12px;page-break-inside:avoid}
+       .c img{width:120px;height:120px}.c h2{margin:0;font-size:18px}.c p{margin:2px 0;color:#475569;font-size:12px}
+       .code{font:900 26px monospace;letter-spacing:6px;color:#1e1b4b;direction:ltr;text-align:right}small{color:#64748b;font-size:10px}`)
+      + `<h1>${esc(S.settings.event_name)} – כרטיסי הזמנה</h1><div class="g">${cards}</div></body></html>`, 'text/html');
+  },
+
+  async exportBook() {
+    toast('מכין את הספר… (התמונות מוטמעות, זה לוקח כמה שניות)');
+    const people = [...S.participants.values()].sort((a, b) => b.score - a.score);
+    const avatars = await Promise.all(people.map((p) => toDataUrl(avatar(p))));
+    const shots = await Promise.all(S.snapshots.map(async (s) => ({ ...s, data: await toDataUrl(imgUrl(s.image_path)) })));
+    const html = docHead(`ספר זיכרונות – ${S.settings.event_name}`,
+      `body{max-width:860px;margin:auto;background:#f8fafc}.card{background:#fff;border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 4px 12px rgba(0,0,0,.06)}
+       img.shot{width:100%;max-height:420px;object-fit:cover;border-radius:12px}.row{display:flex;gap:12px;align-items:center}
+       .row img{width:56px;height:56px;border-radius:12px;object-fit:cover}h1{color:#1e1b4b}`)
+      + `<h1>🌳 ${esc(S.settings.event_name)}</h1>
+      <h2>🏆 המשתתפים</h2>
+      ${people.map((p, i) => `<div class="card row"><img src="${avatars[i]}"/><div><strong>${esc(fullName(p))}</strong> (${esc(bshort(p.branch_id))}) — ${p.score} נק׳ • ${scanCount(p.id)} היכרויות • ${p.quartets_won} רביעיות<br/><small>${esc(p.hobbies.join(' • '))}</small></div></div>`).join('')}
+      <h2>📸 רגעים מהכנס</h2>
+      ${shots.map((s) => `<div class="card">${s.data ? `<img class="shot" src="${s.data}"/>` : ''}<p><strong>${esc(s.caption)}</strong></p><small>${esc(s.author_label)} • ${hm(s.created_at)}</small></div>`).join('')}
+      </body></html>`;
+    download('family-keepsake-book.html', html, 'text/html');
+  },
+
+  async exportCerts() {
+    toast('מכין תעודות…');
+    const people = [...S.participants.values()].sort((a, b) => a.branch_id - b.branch_id);
+    const avatars = await Promise.all(people.map((p) => toDataUrl(avatar(p))));
+    const html = docHead(`תעודות – ${S.settings.event_name}`,
+      `.cert{border:4px double #4f46e5;border-radius:20px;padding:28px;margin-bottom:24px;page-break-inside:avoid;page-break-after:always;text-align:center}
+       .cert img{width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid #f59e0b}`)
+      + people.map((p, i) => `<div class="cert"><img src="${avatars[i]}"/><h2>🏅 תעודת שגריר/ת שורשים</h2><h1>${esc(fullName(p))}</h1>
+        <p>${esc(bname(p.branch_id))}${p.generation ? ' • ' + esc(p.generation) : ''}</p>
+        <p><strong>${p.score} נקודות • ${scanCount(p.id)} חיבורי QR • ${p.quartets_won} רביעיות</strong></p>
+        ${p.hobbies.length ? `<p><em>${esc(p.hobbies.join(', '))}</em></p>` : ''}<p>${esc(S.settings.event_name)}</p></div>`).join('')
+      + '</body></html>';
+    download('family-certificates.html', html, 'text/html');
+  },
+
+  async exportJson() {
+    const tables = ['participants', 'cards', 'card_transfers', 'scans', 'meetings', 'snapshots', 'feed', 'points_ledger', 'audit_log', 'event_settings', 'branches'];
+    const out = { exported_at: new Date().toISOString() };
+    for (const t of tables) {
+      const { data, error } = await sb.from(t).select('*').limit(10000);
+      out[t] = error ? { error: error.message } : data;
+    }
+    download('family-roots-backup.json', JSON.stringify(out, null, 2), 'application/json');
+  },
+});

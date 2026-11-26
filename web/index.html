@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e1b4b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="רבעיות השושלת" />
+  <title>רבעיות השושלת – פאזל שורשים</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <!-- Tailwind play CDN: fine for ~50 users; can be swapped for a compiled CSS later -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body class="min-h-screen flex flex-col max-w-md mx-auto bg-slate-50 shadow-2xl border-x border-slate-200 relative overflow-x-hidden">
+
+  <header id="appHeader" class="sticky top-0 z-40 bg-gradient-to-l from-indigo-950 via-indigo-900 to-purple-900 text-white px-4 py-3 shadow-md hidden">
+    <div class="flex items-center justify-between">
+      <a href="#hub" class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-amber-400 text-indigo-950 flex items-center justify-center font-black text-lg shadow">🌳</div>
+        <div>
+          <h1 class="font-extrabold text-base leading-tight tracking-tight">רבעיות השושלת</h1>
+          <p class="text-[11px] text-indigo-200" id="headerSubtitle">פאזל שורשים • כנס משפחתי</p>
+        </div>
+      </a>
+      <a href="#profile" id="meChip" class="bg-white/15 text-white text-xs font-bold rounded-lg px-2.5 py-1.5 border border-white/20 max-w-[140px] truncate"></a>
+    </div>
+    <div id="liveRoundBanner" class="hidden mt-2 bg-amber-400/20 border border-amber-300/40 rounded-lg px-3 py-1.5 flex items-center justify-between text-xs">
+      <div class="flex items-center gap-1.5 font-bold text-amber-200">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        <span id="bannerRoundText"></span>
+      </div>
+      <div class="font-mono font-black text-amber-300 text-sm" data-timer>--:--</div>
+      <a href="#game" class="bg-amber-400 text-indigo-950 font-extrabold px-2.5 py-0.5 rounded text-[11px]">לשולחן ◀</a>
+    </div>
+  </header>
+
+  <main id="appContainer" class="flex-1 pb-28 px-3.5 pt-3.5">
+    <div class="text-center text-slate-400 text-sm py-20">טוען…</div>
+  </main>
+
+  <nav id="bottomNav" class="hidden fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white/95 backdrop-blur-md border-t border-slate-200 px-1 pt-1.5 z-40 shadow-[0_-4px_15px_rgba(0,0,0,0.05)]">
+    <div class="grid grid-cols-6 gap-0.5 text-center">
+      <a href="#hub"     data-nav="hub"     class="nav-btn"><span class="text-base">🏠</span><span>ראשי</span></a>
+      <a href="#profile" data-nav="profile" class="nav-btn"><span class="text-base">👤</span><span>פרופיל</span></a>
+      <a href="#qr"      data-nav="qr"      class="nav-btn"><span class="text-base">🪪</span><span>QR</span></a>
+      <a href="#match"   data-nav="match"   class="nav-btn"><span class="text-base">💬</span><span>שידוך</span></a>
+      <a href="#game"    data-nav="game"    class="nav-btn"><span class="text-base">🃏</span><span>משחק</span></a>
+      <a href="#album"   data-nav="album"   class="nav-btn"><span class="text-base">📸</span><span>אלבום</span></a>
+    </div>
+  </nav>
+
+  <div id="toast" role="status" aria-live="polite" class="fixed top-16 left-1/2 -translate-x-1/2 z-[60] hidden bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl max-w-[90vw] text-center"></div>
+
+  <div id="modalOverlay" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div id="modalContent" class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl"></div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
