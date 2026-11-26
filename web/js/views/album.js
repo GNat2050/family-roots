@@ -1,6 +1,9 @@
 import { sb } from '../supabase.js';
-import { S, imgUrl } from '../store.js';
-import { esc, actions, toast, fail, compressImage, hm } from '../util.js';
+import { S, imgUrl, isMaster } from '../store.js';
+import { esc, actions, toast, fail, compressImage, hm, requestRender } from '../util.js';
+
+// Server enforces the same rule in delete_moment(); this only decides whether to show the button
+const canDelete = (s) => S.kind === 'participant' && (s.author_id === S.meId || isMaster());
 
 export function renderAlbum() {
   return `
@@ -35,7 +38,10 @@ export function renderAlbum() {
               <div class="p-3.5 ${s.image_path ? '' : 'bg-amber-50'}">
                 <p class="text-sm font-extrabold text-slate-900 leading-relaxed">${esc(s.caption)}</p>
                 <div class="flex items-center justify-between text-[11px] text-slate-400 mt-2">
-                  <span>${esc(s.author_label)}</span><span>🕒 ${hm(s.created_at)}</span>
+                  <span>${esc(s.author_label)}</span>
+                  <span class="flex items-center gap-2">🕒 ${hm(s.created_at)}
+                    ${canDelete(s) ? `<button data-act="deleteMoment" data-arg="${s.id}" class="text-rose-600 font-bold bg-rose-50 border border-rose-100 px-2 py-0.5 rounded-lg">🗑️ מחיקה</button>` : ''}
+                  </span>
                 </div>
               </div>
             </div>`;
@@ -63,5 +69,26 @@ Object.assign(actions, {
       toast('התמונה עלתה לאלבום ולמסך האולם' + (data.points ? ` (+${data.points} נק׳)` : ''));
     } catch (e) { fail(e); }
     finally { btn?.classList.remove('opacity-60', 'pointer-events-none'); input.value = ''; }
+  },
+
+  async deleteMoment(id) {
+    const s = S.snapshots.find((x) => x.id === id);
+    if (!s) return;
+    const mine = s.author_id === S.meId;
+    if (!confirm(mine
+      ? 'למחוק את התמונה מהאלבום? הנקודות שקיבלת עליה יבוטלו, ותוכל/י להעלות תמונה אחרת במקומה.'
+      : `למחוק את התמונה של ${s.author_label}? הנקודות שקיבל/ה עליה יבוטלו.`)) return;
+    try {
+      const { data, error } = await sb.rpc('delete_moment', { p_id: id });
+      if (error) throw error;
+      // Row is gone and points revoked; file cleanup is best-effort (private bucket, wiped after the event)
+      if (data.image_path) {
+        const rm = await sb.storage.from('photos').remove([data.image_path]);
+        if (rm.error) console.warn('photo file not removed', rm.error);
+      }
+      S.snapshots = S.snapshots.filter((x) => x.id !== id); // realtime DELETE also arrives; filtering twice is harmless
+      toast('התמונה נמחקה' + (data.points ? ` (−${data.points} נק׳)` : ''));
+      requestRender();
+    } catch (e) { fail(e); }
   },
 });

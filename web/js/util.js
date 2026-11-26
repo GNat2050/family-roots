@@ -77,6 +77,8 @@ const ERRORS = {
   SELF_ROLE: 'אי אפשר לשנות את ההרשאה של עצמך.',
   BRANCH_NAME: 'שם הפלג: שם מלא עד 60 תווים ושם קצר עד 12 תווים, שניהם חובה.',
   BRANCH_NOT_FOUND: 'הפלג לא נמצא. רעננו את המסך.',
+  MOMENT_NOT_FOUND: 'התמונה כבר נמחקה.',
+  NOT_YOURS: 'אפשר למחוק רק תמונות שהעליתם.',
 };
 export function errMsg(error) {
   const m = String(error?.message || error || '');
