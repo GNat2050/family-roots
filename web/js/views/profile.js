@@ -189,8 +189,26 @@ Object.assign(actions, {
                 class="text-right text-[11px] font-bold p-2 rounded-xl border ${m.sticker === s.id ? 'bg-amber-100 border-amber-400 text-slate-900' : 'bg-slate-50 border-slate-200 text-slate-600'}">${s.label}</button>`).join('')}
           </div>
         </div>
+        ${m.avatar_path ? `<button data-act="deleteAvatar" class="w-full bg-rose-50 text-rose-700 border border-rose-200 font-bold py-2 rounded-xl text-xs">🗑️ מחיקת תמונת הפרופיל</button>` : ''}
         <button data-act="closeModal" class="w-full bg-indigo-600 text-white font-extrabold py-2.5 rounded-xl text-xs">סגירה</button>
       </div>`);
+  },
+  async deleteAvatar() {
+    if (!confirm('למחוק את תמונת הפרופיל? גם הפוסט "סלפי חדש" שלה באלבום יימחק.')) return;
+    try {
+      const { data, error } = await sb.rpc('delete_avatar');
+      if (error) throw error;
+      // Profile and album rows are already gone; file cleanup is best-effort (private bucket)
+      if (data.image_path) {
+        const rm = await sb.storage.from('photos').remove([data.image_path]);
+        if (rm.error) console.warn('avatar file not removed', rm.error);
+        S.snapshots = S.snapshots.filter((x) => x.image_path !== data.image_path);
+      }
+      const p = me(); if (p) p.avatar_path = null; // realtime also delivers this
+      toast('תמונת הפרופיל נמחקה');
+      actions.openSelfie(); // re-open to show the initials placeholder
+      requestRender();
+    } catch (e) { fail(e); }
   },
   async selfieFile(_, input) {
     const file = input.files?.[0];
