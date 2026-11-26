@@ -38,9 +38,11 @@ jobs:
       - name: Version the service-worker cache per commit
         run: sed -i "s/family-roots-v1/family-roots-${GITHUB_SHA::8}/" web/sw.js
 
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      # Pages actions kept on matching current majors: deploy-pages@v4 stopped finding
+      # artifacts uploaded by upload-pages-artifact@v3 ("Found 0 artifact(s)")
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: web
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
