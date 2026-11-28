@@ -4,3 +4,9 @@ supabase/.temp/
 supabase/.branches/
 .env
 *.local
+
+# Downloaded exports contain personal login codes - never commit (repo is public)
+invites*.html
+family-keepsake-book*.html
+family-certificates*.html
+family-roots-backup*.json
