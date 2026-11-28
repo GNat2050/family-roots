@@ -17,7 +17,7 @@ export function renderLogin(prefill = '') {
           כניסה לכנס
         </button>
         <p class="text-[11px] text-slate-400 text-center leading-relaxed">
-          הקוד מחבר את הטלפון הזה לפרופיל שלכם. איבדתם אותו? פנו למוביל/ת הפלג.
+          הקוד מחבר את הטלפון הזה לפרופיל שלכם. איבדתם אותו? פנו למוביל/ת השבט.
         </p>
       </div>
     </div>`;

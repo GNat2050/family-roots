@@ -9,11 +9,12 @@ export function renderHub() {
 
   const tiles = [
     { href: 'profile', icon: '👤', title: 'הפרופיל שלי, סלפי ונדבך אישי', desc: 'תחביבים, עובדות מפתיעות, סטיקר וסושיאל', color: 'from-indigo-600 to-indigo-800 text-white' },
-    { href: 'qr',      icon: '🪪', title: 'תג QR וסורק',                   desc: 'סרקו קרובים, גלו פלג ועובדות מפתיעות',   color: 'from-emerald-600 to-teal-800 text-white' },
-    { href: 'match',   icon: '💬', title: 'שידוכים וצ׳ט שבירת קרח',        desc: 'קרובים מפלגים אחרים עם מכנה משותף',      color: 'from-purple-600 to-fuchsia-800 text-white' },
+    { href: 'qr',      icon: '🪪', title: 'תג QR וסורק',                   desc: 'סרקו קרובים, גלו שבט ועובדות מפתיעות',   color: 'from-emerald-600 to-teal-800 text-white' },
+    { href: 'match',   icon: '💬', title: 'שידוכים וצ׳ט שבירת קרח',        desc: 'קרובים משבטים אחרים עם מכנה משותף',      color: 'from-purple-600 to-fuchsia-800 text-white' },
     { href: 'album',   icon: '📸', title: 'אלבום חי',                      desc: 'תמונות מהשולחנות ורגעי שיא מהמשחק',      color: 'from-pink-600 to-rose-700 text-white' },
     { href: 'game',    icon: '🃏', title: 'זירת הרבעיות',                  desc: 'בקשת קלף רק עם נימוק של מכנה משותף',     color: 'from-amber-500 to-orange-600 text-slate-950' },
-    { href: 'tv',      icon: '📺', title: 'מסך האולם',                     desc: 'מרוץ הפלגים, גביעים וטיקר חי',           color: 'from-cyan-700 to-blue-900 text-white' },
+    { href: 'screen',  icon: '🎞️', title: 'תמונות למסך האולם',             desc: 'סלפי ותמונות שמוקרנים באקראי על המסך',  color: 'from-sky-600 to-cyan-800 text-white' },
+    { href: 'tv',      icon: '📺', title: 'מסך האולם',                     desc: 'מרוץ השבטים, גביעים וטיקר חי',           color: 'from-cyan-700 to-blue-900 text-white' },
   ];
   if (isAdmin()) {
     tiles.push(

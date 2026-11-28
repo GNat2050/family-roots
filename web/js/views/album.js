@@ -6,12 +6,13 @@ import { esc, actions, toast, fail, compressImage, hm, requestRender } from '../
 const canDelete = (s) => S.kind === 'participant' && (s.author_id === S.meId || isMaster());
 
 export function renderAlbum() {
+  const moments = S.snapshots.filter((s) => s.kind !== 'screen'); // projector-only photos live in the "למסך" tab
   return `
     <div class="space-y-4">
       <div class="bg-white rounded-3xl p-4 card-shadow border border-slate-100">
         <div class="flex items-center justify-between mb-2">
           <h2 class="font-black text-base text-slate-900">📸 אלבום הכנס</h2>
-          <span class="bg-rose-100 text-rose-700 text-xs font-extrabold px-2.5 py-0.5 rounded-full">${S.snapshots.length} רגעים</span>
+          <span class="bg-rose-100 text-rose-700 text-xs font-extrabold px-2.5 py-0.5 rounded-full">${moments.length} רגעים</span>
         </div>
         <div class="space-y-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">
           <input id="snapCaption" maxlength="200" placeholder="כיתוב לתמונה (לא חובה)"
@@ -24,7 +25,7 @@ export function renderAlbum() {
       </div>
 
       <div class="space-y-3">
-        ${S.snapshots.map((s) => {
+        ${moments.map((s) => {
           const url = imgUrl(s.image_path);
           return `
             <div class="bg-white rounded-3xl overflow-hidden card-shadow border border-slate-100">
@@ -75,9 +76,11 @@ Object.assign(actions, {
     const s = S.snapshots.find((x) => x.id === id);
     if (!s) return;
     const mine = s.author_id === S.meId;
-    if (!confirm(mine
-      ? 'למחוק את התמונה מהאלבום? הנקודות שקיבלת עליה יבוטלו, ותוכל/י להעלות תמונה אחרת במקומה.'
-      : `למחוק את התמונה של ${s.author_label}? הנקודות שקיבל/ה עליה יבוטלו.`)) return;
+    const msg = s.kind === 'screen'
+      ? (mine ? 'למחוק את התמונה מהמסך?' : `למחוק את התמונה של ${s.author_label} מהמסך?`)
+      : (mine ? 'למחוק את התמונה מהאלבום? הנקודות שקיבלת עליה יבוטלו, ותוכל/י להעלות תמונה אחרת במקומה.'
+              : `למחוק את התמונה של ${s.author_label}? הנקודות שקיבל/ה עליה יבוטלו.`);
+    if (!confirm(msg)) return;
     try {
       const { data, error } = await sb.rpc('delete_moment', { p_id: id });
       if (error) throw error;

@@ -31,7 +31,7 @@ export function renderQR() {
 
       <div class="bg-white rounded-3xl p-4 card-shadow border border-slate-100">
         <h3 class="font-black text-sm text-slate-900 mb-2">קרובים שסרקתי (${scanned.length})</h3>
-        ${scanned.length === 0 ? '<p class="text-xs text-slate-500">עוד לא סרקתם אף אחד. סריקה של קרוב מפלג אחר שווה +50 נק׳.</p>' : ''}
+        ${scanned.length === 0 ? '<p class="text-xs text-slate-500">עוד לא סרקתם אף אחד. סריקה של קרוב משבט אחר שווה +50 נק׳.</p>' : ''}
         <div class="space-y-2">
           ${scanned.map((u) => `
             <button data-act="showPerson" data-arg="${u.id}" class="w-full flex items-center justify-between p-2.5 rounded-2xl border bg-emerald-50/50 border-emerald-200 text-right">
@@ -68,9 +68,9 @@ export function showPerson(id, result = null) {
     : t.facts[0] ? `היי ${t.first_name}! איזה מגניב ש${t.facts[0]} – ספר/י לי על זה!` : `היי ${t.first_name}! מאיזה צד של המשפחה את/ה?`;
   const badge = result
     ? (result.is_new
-        ? (foreign ? `🚨 קרוב מפלג אחר! (+${result.points} נק׳)` : `✅ קרוב מאותו פלג (+${result.points} נק׳)`)
+        ? (foreign ? `🚨 קרוב משבט אחר! (+${result.points} נק׳)` : `✅ קרוב מאותו שבט (+${result.points} נק׳)`)
         : 'כבר סרקתם את התג הזה')
-    : (foreign ? 'פלג אחר' : 'אותו פלג');
+    : (foreign ? 'שבט אחר' : 'אותו שבט');
   const insta = safeHandle(t.instagram);
 
   openModal(`

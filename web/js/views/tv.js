@@ -1,7 +1,29 @@
 import { S, avatar, imgUrl, fullName, scanCount, roundLive } from '../store.js';
 import { esc, br } from '../util.js';
 
-let spot = 0; // rotates through recent photo moments
+// Spotlight: random photo from the projector pool ("למסך" tab), falling back to album photos.
+// Shuffle-bag, so every photo is shown once before any repeats and new uploads join the next round.
+let bag = [];
+let currentId = null;
+
+function photoPool() {
+  const ready = (s) => s.image_path && imgUrl(s.image_path); // only once its signed URL is loaded
+  const screen = S.snapshots.filter((s) => s.kind === 'screen' && ready(s));
+  return screen.length ? screen : S.snapshots.filter((s) => s.kind !== 'screen' && ready(s));
+}
+
+function nextSpot() {
+  const pool = photoPool();
+  if (!pool.length) { currentId = null; return; }
+  const ids = new Set(pool.map((s) => s.id));
+  bag = bag.filter((id) => ids.has(id)); // drop deleted photos
+  if (!bag.length) {
+    bag = pool.map((s) => s.id);
+    for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+    if (bag.length > 1 && bag[bag.length - 1] === currentId) bag.unshift(bag.pop()); // no back-to-back repeat across rounds
+  }
+  currentId = bag.pop();
+}
 
 function renderTVMain() {
   const players = [...S.participants.values()];
@@ -19,8 +41,9 @@ function renderTVMain() {
     { title: '⚡ כוכב הדור הצעיר', u: juniors.length ? top(juniors, (p) => p.score) : null, stat: (u) => `${u.score} נק׳` },
   ].filter((t) => t.u) : [];
 
-  const photos = S.snapshots.filter((s) => s.image_path && imgUrl(s.image_path)).slice(0, 12);
-  const shot = photos.length ? photos[spot % photos.length] : S.snapshots[0];
+  let shot = S.snapshots.find((s) => s.id === currentId && s.image_path && imgUrl(s.image_path));
+  if (!shot) { nextSpot(); shot = S.snapshots.find((s) => s.id === currentId); } // first paint, or photo deleted
+  shot = shot || S.snapshots.find((s) => s.kind !== 'screen'); // no photos yet: caption-only moment
   const medals = ['🥇', '🥈', '🥉', '🏅'];
 
   return `
@@ -39,7 +62,7 @@ function renderTVMain() {
       <div class="grid md:grid-cols-2 gap-5">
         <div class="space-y-5">
           <div class="bg-white/5 rounded-3xl p-5 border border-white/10">
-            <h2 class="text-lg md:text-2xl font-black text-indigo-300 mb-4">🏁 מרוץ הפלגים</h2>
+            <h2 class="text-lg md:text-2xl font-black text-indigo-300 mb-4">🏁 מרוץ השבטים</h2>
             <div class="space-y-4">
               ${branches.map((b, i) => `
                 <div>
@@ -73,14 +96,15 @@ function renderTVMain() {
           <div class="bg-white/5 rounded-3xl overflow-hidden border border-white/10 flex flex-col">
             <div class="px-4 py-2 bg-rose-600/30 text-sm font-black text-rose-200">📸 רגע חי מהאולם</div>
             ${imgUrl(shot.image_path) ? `<img src="${esc(imgUrl(shot.image_path))}" alt="" class="w-full flex-1 min-h-[16rem] max-h-[60vh] object-cover" />` : ''}
-            <div class="p-4 text-base md:text-2xl font-bold">${esc(shot.caption)}</div>
+            ${shot.caption ? `<div class="px-4 pt-4 text-base md:text-2xl font-bold">${esc(shot.caption)}</div>` : ''}
+            <div class="px-4 pb-4 pt-1 text-sm md:text-lg text-slate-300">📷 ${esc(shot.author_label)}</div>
           </div>` : '<div></div>'}
       </div>
 
     </div>`;
 }
 
-export const advanceSpotlight = () => { spot += 1; };
+export const advanceSpotlight = () => nextSpot();
 
 // The ticker lives outside the repainted area so its scroll animation isn't restarted
 // on every score change; it is replaced only when the feed text actually changes.

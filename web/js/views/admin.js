@@ -51,7 +51,7 @@ function renderSetup(master, m) {
       <div class="grid grid-cols-3 gap-2 text-xs">
         <label class="block"><span class="font-bold text-slate-500 block mb-1">דקות לסבב</span>
           <input id="cfgDuration" type="number" min="1" max="60" value="${s.round_duration_min}" class="w-full border border-slate-200 rounded-xl px-2 py-2 font-bold" /></label>
-        <label class="block"><span class="font-bold text-slate-500 block mb-1">מקס׳ לפלג בשולחן</span>
+        <label class="block"><span class="font-bold text-slate-500 block mb-1">מקס׳ לשבט בשולחן</span>
           <input id="cfgMaxBranch" type="number" min="1" max="10" value="${s.max_per_branch_per_table}" class="w-full border border-slate-200 rounded-xl px-2 py-2 font-bold" /></label>
         <label class="block"><span class="font-bold text-slate-500 block mb-1">אנשים בשולחן</span>
           <input id="cfgTableSize" type="number" min="2" max="20" value="${s.table_size}" class="w-full border border-slate-200 rounded-xl px-2 py-2 font-bold" /></label>
@@ -66,7 +66,7 @@ function renderSetup(master, m) {
     `) : ''}
 
     ${master ? box(`
-      <h3 class="font-black text-sm text-slate-900">🌳 שמות הפלגים</h3>
+      <h3 class="font-black text-sm text-slate-900">🌳 שמות השבטים</h3>
       <p class="text-[11px] text-slate-500">שם מלא מופיע ברשימות, בכרטיסי ההזמנה ובתעודות. שם קצר (עד 12 תווים) מופיע בתגים, בשולחנות ובמסך האולם.</p>
       ${[...S.branches.values()].sort((a, b) => a.id - b.id).map((b) => `
         <div class="flex items-center gap-2">
@@ -96,7 +96,7 @@ function renderSetup(master, m) {
     ${box(`
       <h3 class="font-black text-sm text-slate-900">📥 ייבוא משתתפים (העתק-הדבק מאקסל)</h3>
       <p class="text-[11px] text-slate-500">שורה לכל משתתף, עמודות מופרדות בפסיק או בטאב:<br/>
-        <code class="bg-slate-100 px-1 rounded">שם פרטי, שם משפחה, גיל, פלג (1-4), מקצוע, תחביבים מופרדים ב-;</code></p>
+        <code class="bg-slate-100 px-1 rounded">שם פרטי, שם משפחה, גיל, שבט (1-4), מקצוע, תחביבים מופרדים ב-;</code></p>
       <textarea id="csvPeople" rows="4" dir="rtl" placeholder="יעל, מזרחי, 14, 2, תלמידה, ריקוד;שחייה" class="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-mono"></textarea>
       <button data-act="importPeople" class="w-full bg-slate-800 text-white font-extrabold py-2 rounded-xl text-xs">ייבוא</button>
     `)}
@@ -104,7 +104,7 @@ function renderSetup(master, m) {
     ${master ? box(`
       <h3 class="font-black text-sm text-slate-900">🃏 ייבוא קלפים</h3>
       <p class="text-[11px] text-slate-500">כל סדרה = 4 קלפים עם אותו שם סדרה. לכ-50 משתתפים צריך 35–40 סדרות.<br/>
-        <code class="bg-slate-100 px-1 rounded">סדרה, כותרת הקלף, פלג (1-4), תגית, רמז</code></p>
+        <code class="bg-slate-100 px-1 rounded">סדרה, כותרת הקלף, שבט (1-4), תגית, רמז</code></p>
       <textarea id="csvCards" rows="4" dir="rtl" placeholder="חתונות במשפחה, החופה בצפת, 1, חגיגות, 1972 – החתונה הראשונה בצפון" class="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-mono"></textarea>
       <button data-act="importCards" class="w-full bg-slate-800 text-white font-extrabold py-2 rounded-xl text-xs">ייבוא קלפים</button>
     `) : ''}
@@ -114,6 +114,8 @@ function renderSetup(master, m) {
         <h3 class="font-black text-sm text-slate-900">📋 משתתפים (${roster.length})</h3>
         <span class="text-[11px] font-bold text-emerald-700">מחוברים: ${connected}</span>
       </div>
+      ${master ? `<p class="text-[11px] text-slate-500">🔗 <strong>שליחת לינק</strong> פותח וואטסאפ / שיתוף עם לינק אישי שמכניס ישר לאפליקציה.
+        למינוי עורכים: בחרו <strong>מנהל ראשי</strong> (כל ההרשאות) או <strong>מוביל שבט</strong> (ניהול השבט שלו בלבד) בתפריט שליד השם.</p>` : ''}
       <div class="space-y-1.5 max-h-[28rem] overflow-y-auto">
         ${roster.map((p) => `
           <div class="text-xs bg-slate-50 p-2 rounded-xl border border-slate-100">
@@ -121,22 +123,23 @@ function renderSetup(master, m) {
               <div class="min-w-0">
                 <span class="font-extrabold">${esc(fullName(p))}</span>
                 <span class="text-slate-400"> • ${p.age} • ${esc(bshort(p.branch_id))}</span>
-                ${p.role !== 'player' ? `<span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 rounded font-black">${p.role === 'master' ? 'מנהל' : 'מוביל פלג'}</span>` : ''}
+                ${p.role !== 'player' ? `<span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 rounded font-black">${p.role === 'master' ? 'מנהל' : 'מוביל שבט'}</span>` : ''}
               </div>
               <span class="font-bold text-indigo-600 shrink-0">${p.score} נק׳</span>
             </div>
             <div class="flex items-center justify-between gap-2 mt-1.5">
               <span class="font-mono font-black tracking-widest" dir="ltr">${esc(codeOf(p.id))}</span>
               <span class="${p.auth_uid ? 'text-emerald-600' : 'text-slate-400'} font-bold">${p.auth_uid ? '● מחובר' : '○ לא התחבר'}</span>
-              <span class="flex gap-1">
+              <span class="flex flex-wrap justify-end gap-1">
+                ${codeOf(p.id) !== '—' ? `<button data-act="shareInvite" data-arg="${p.id}" class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-1 rounded-lg font-bold">🔗 שליחת לינק</button>` : ''}
                 <button data-act="editParticipant" data-arg="${p.id}" class="bg-white border border-slate-200 px-2 py-1 rounded-lg font-bold">✏️ עריכה</button>
                 <button data-act="adjustScore" data-arg="${p.id}" class="bg-white border border-slate-200 px-2 py-1 rounded-lg font-bold">± נק׳</button>
                 <button data-act="resetCode" data-arg="${p.id}" class="bg-white border border-slate-200 px-2 py-1 rounded-lg font-bold">קוד חדש</button>
                 ${master && p.id !== m.id ? `
                   <select data-change="setRole" data-arg="${p.id}" class="bg-white border border-slate-200 px-1 py-1 rounded-lg font-bold">
                     <option value="player" ${p.role === 'player' ? 'selected' : ''}>שחקן</option>
-                    <option value="branch_lead" ${p.role === 'branch_lead' ? 'selected' : ''}>מוביל</option>
-                    <option value="master" ${p.role === 'master' ? 'selected' : ''}>מנהל</option>
+                    <option value="branch_lead" ${p.role === 'branch_lead' ? 'selected' : ''}>מוביל שבט</option>
+                    <option value="master" ${p.role === 'master' ? 'selected' : ''}>מנהל ראשי</option>
                   </select>` : ''}
               </span>
             </div>
@@ -275,6 +278,23 @@ Object.assign(actions, {
     catch (e) { fail(e); }
   },
 
+  // The link carries the personal code (#join/CODE logs straight in), so it goes only to that person
+  async shareInvite(id) {
+    const p = S.participants.get(id);
+    const code = S.invites.find((i) => i.participant_id === id)?.code;
+    if (!p || !code) return;
+    const url = `${APP_URL}#join/${code}`;
+    const text = `היי ${p.first_name}! זה הלינק האישי שלך ל${S.settings.event_name}. הוא מכניס ישר לאפליקציה, אל תעבירו אותו הלאה 🙂`;
+    try {
+      if (navigator.share) { await navigator.share({ title: S.settings.event_name, text, url }); return; }
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+      toast('הלינק הועתק. הדביקו אותו בוואטסאפ');
+    } catch (e) {
+      if (e?.name === 'AbortError') return; // user closed the share sheet
+      prompt('העתיקו את הלינק:', url); // clipboard blocked (e.g. no HTTPS permission)
+    }
+  },
+
   // Name/age/branch are admin-only on purpose: age drives the minor protections
   // (preset-only chat <16, parental consent <18), so players can't edit their own age.
   editParticipant(id) {
@@ -290,7 +310,7 @@ Object.assign(actions, {
           ${lbl('שם פרטי', field('eFirst', p.first_name, 'maxlength="40"'))}
           ${lbl('שם משפחה', field('eLast', p.last_name, 'maxlength="40"'))}
           ${lbl('גיל', field('eAge', p.age, 'type="number" min="1" max="120"'))}
-          ${lbl('פלג', `<select id="eBranch" ${master ? '' : 'disabled'} class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold">
+          ${lbl('שבט', `<select id="eBranch" ${master ? '' : 'disabled'} class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold">
             ${[...S.branches.values()].sort((a, b) => a.id - b.id).map((b) => `<option value="${b.id}" ${b.id === p.branch_id ? 'selected' : ''}>${esc(b.short)}</option>`).join('')}
           </select>`)}
         </div>
@@ -348,7 +368,7 @@ Object.assign(actions, {
       const b = S.branches.get(parseInt(id, 10));
       if (b) Object.assign(b, { name, short });
       delete branchDrafts[`name${id}`]; delete branchDrafts[`short${id}`];
-      toast('שם הפלג עודכן');
+      toast('שם השבט עודכן');
       requestRender();
     } catch (e) { fail(e); }
   },

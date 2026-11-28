@@ -28,7 +28,7 @@ export function renderGame() {
         <div class="flex items-center justify-between">
           <div>
             <span class="bg-black/15 text-[10px] font-black px-2.5 py-0.5 rounded-full">
-              ${live ? `סבב #${S.settings.round_number} • עד ${S.settings.max_per_branch_per_table} לפלג בשולחן` : 'אין סבב פעיל'}
+              ${live ? `סבב #${S.settings.round_number} • עד ${S.settings.max_per_branch_per_table} לשבט בשולחן` : 'אין סבב פעיל'}
             </span>
             <h2 class="font-black text-lg mt-1">🃏 זירת הרבעיות</h2>
           </div>
@@ -79,7 +79,7 @@ export function renderGame() {
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <span class="text-[10px] font-black text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">${esc(c.series)}</span>
-                    ${foreign ? '<span class="text-[10px] font-black text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">פלג אחר: 70 נק׳</span>' : ''}
+                    ${foreign ? '<span class="text-[10px] font-black text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">שבט אחר: 70 נק׳</span>' : ''}
                   </div>
                   <div class="font-black text-xs text-slate-900 mt-1">${esc(c.title)}</div>
                   <div class="text-[11px] text-slate-500 mt-0.5">אצל: <strong>${esc(fullName(owner))}</strong> (${esc(bshort(owner.branch_id))})</div>

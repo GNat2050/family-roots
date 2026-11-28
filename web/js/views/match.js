@@ -13,7 +13,7 @@ export function renderMatch() {
       const gap = Math.abs(m.age - u.age);
       const reason = shared.length ? `מכנה משותף: #${shared.join(', #')}`
         : gap >= 20 ? `חיבור בין-דורי (פער ${gap} שנים)`
-        : u.profession ? `תחום: ${u.profession}` : 'קרוב/ה מפלג אחר';
+        : u.profession ? `תחום: ${u.profession}` : 'קרוב/ה משבט אחר';
       return { u, reason, rank: shared.length * 30 + (gap >= 20 ? 25 : 10) };
     })
     .sort((a, b) => b.rank - a.rank);
@@ -24,9 +24,9 @@ export function renderMatch() {
     <div class="space-y-4">
       <div class="bg-gradient-to-l from-purple-700 to-indigo-800 text-white rounded-3xl p-4 shadow-md">
         <h2 class="font-black text-base">💬 שידוכים וצ׳ט</h2>
-        <p class="text-xs text-purple-100 mt-1">קרובים מפלגים אחרים שיש לך איתם מכנה משותף או חיבור בין-דורי</p>
+        <p class="text-xs text-purple-100 mt-1">קרובים משבטים אחרים שיש לך איתם מכנה משותף או חיבור בין-דורי</p>
       </div>
-      ${candidates.length === 0 ? '<p class="text-center text-xs text-slate-500 py-6">עוד אין משתתפים מפלגים אחרים.</p>' : ''}
+      ${candidates.length === 0 ? '<p class="text-center text-xs text-slate-500 py-6">עוד אין משתתפים משבטים אחרים.</p>' : ''}
       <div class="space-y-3">
         ${candidates.map(({ u, reason }) => {
           const met = hasMet(m.id, u.id);
@@ -58,7 +58,7 @@ export function renderMatch() {
 }
 
 const PRESETS = (t) => [
-  `היי ${t.first_name}! מה הסיפור הכי מצחיק שלך מהפלג שלכם?`,
+  `היי ${t.first_name}! מה הסיפור הכי מצחיק שלך מהשבט שלכם?`,
   `ראיתי שכתבת על ${t.hobbies[0] || 'התחביבים שלך'} – ספר/י לי עוד!`,
   'איפה נפגשים ליד שולחן הרבעיות?',
   'נשמח להיפגש בהפסקה! 🙂',

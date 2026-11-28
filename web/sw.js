@@ -5,7 +5,7 @@ const CACHE = 'family-roots-v1';
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png',
   'js/app.js', 'js/config.js', 'js/env.js', 'js/supabase.js', 'js/store.js', 'js/util.js',
   'js/views/login.js', 'js/views/hub.js', 'js/views/profile.js', 'js/views/qr.js',
-  'js/views/match.js', 'js/views/album.js', 'js/views/game.js', 'js/views/tv.js', 'js/views/admin.js'];
+  'js/views/match.js', 'js/views/album.js', 'js/views/game.js', 'js/views/tv.js', 'js/views/admin.js', 'js/views/screen.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -10,11 +10,12 @@ import { renderAlbum } from './views/album.js';
 import { renderGame } from './views/game.js';
 import { paintTV, advanceSpotlight } from './views/tv.js';
 import { renderAdmin } from './views/admin.js';
+import { renderScreen } from './views/screen.js';
 
 const main = document.getElementById('appContainer');
 const ROUTES = {
   hub: renderHub, profile: renderProfile, qr: renderQR, match: renderMatch, album: renderAlbum,
-  game: renderGame, admin: () => renderAdmin('setup'), export: () => renderAdmin('export'),
+  game: renderGame, screen: renderScreen, admin: () => renderAdmin('setup'), export: () => renderAdmin('export'),
 };
 const MOUNTS = { qr: mountQR };
 
