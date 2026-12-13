@@ -1,3 +1,4 @@
+import { qrSvg } from './qr.js';
 // Shared helpers: escaping, UI primitives, action registry, images.
 
 // Every user-provided string goes through esc() before entering innerHTML.
@@ -156,10 +157,7 @@ export function loadScript(src) {
   });
 }
 
-// Renders a QR into a hidden node and returns a PNG data URL (qrcodejs draws a canvas synchronously)
-export function qrDataUrl(text, size = 180) {
-  const div = document.createElement('div');
-  new window.QRCode(div, { text, width: size, height: size, colorDark: '#1e1b4b', colorLight: '#ffffff',
-                           correctLevel: window.QRCode.CorrectLevel.M });
-  return div.querySelector('canvas').toDataURL('image/png');
+// QR as a vector SVG data URL (local encoder, sharp at any print size)
+export function qrDataUrl(text) {
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qrSvg(text, { dark: '#000000' }));
 }

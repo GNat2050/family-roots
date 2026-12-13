@@ -160,7 +160,7 @@ function renderExport() {
     ${box(`
       <h3 class="font-black text-base text-slate-900">🎁 הורדות</h3>
       ${[
-        ['exportInvites', '🎟️ כרטיסי הזמנה להדפסה', 'שם, קוד אישי ו-QR שמכניס ישר לאפליקציה', 'from-indigo-600 to-purple-700 text-white'],
+        ['exportInvites', '🎟️ תגי שם להדפסה (90×55 מ״מ)', 'שם, QR וקוד אישי לגיבוי • 10 תגים לדף A4', 'from-indigo-600 to-purple-700 text-white'],
         ['exportBook', '📖 ספר זיכרונות (HTML)', 'גביעים, טבלת משתתפים וכל תמונות האלבום', 'from-pink-600 to-rose-700 text-white'],
         ['exportCerts', '🏅 תעודות הוקרה להדפסה', 'תעודה לכל משתתף עם התמונה וההישגים', 'from-amber-500 to-orange-600 text-slate-950'],
         ['exportJson', '💾 גיבוי נתונים מלא (JSON)', 'לשמירה לפני מחיקת הנתונים מהשרת', 'from-slate-700 to-slate-900 text-white'],
@@ -188,7 +188,7 @@ function showCodes(rows) {
     <div class="space-y-1 max-h-[50vh] overflow-y-auto text-sm">
       ${rows.map((r) => `<div class="flex justify-between border-b border-slate-100 py-1"><span>${esc(r.name)}</span><span class="font-mono font-black tracking-widest" dir="ltr">${esc(r.code || r.error || '')}</span></div>`).join('')}
     </div>
-    <p class="text-[11px] text-slate-500 mt-2">כרטיסי הזמנה מודפסים: לשונית "תשורות והורדות".</p>
+    <p class="text-[11px] text-slate-500 mt-2">תגי שם להדפסה: לשונית "תשורות והורדות".</p>
     <button data-act="closeModal" class="w-full mt-3 bg-indigo-600 text-white font-extrabold py-2.5 rounded-xl text-xs">סגירה</button>`);
 }
 
@@ -378,20 +378,58 @@ Object.assign(actions, {
   },
 
   // ---------- exports ----------
+  // Name badges, 90×55 mm each, 2×5 per A4 sheet with cut lines.
+  // Content: first name, last name, QR (opens the app with the personal code), typed code fallback, event title.
   exportInvites() {
-    const people = [...S.participants.values()].sort((a, b) => a.branch_id - b.branch_id || a.first_name.localeCompare(b.first_name, 'he'));
-    const cards = people.map((p) => {
+    const people = [...S.participants.values()]
+      .sort((a, b) => a.branch_id - b.branch_id || a.first_name.localeCompare(b.first_name, 'he'));
+    const badges = people.map((p) => {
       const code = S.invites.find((i) => i.participant_id === p.id)?.code;
       if (!code) return '';
-      return `<div class="c"><img src="${qrDataUrl(`${APP_URL}#join/${code}`, 160)}"/><div>
-        <h2>${esc(fullName(p))}</h2><p>${esc(bname(p.branch_id))}</p>
-        <div class="code">${esc(code)}</div><small>סרקו את הקוד או היכנסו ל-${esc(APP_URL)} והקלידו את הקוד</small></div></div>`;
-    }).join('');
-    download('invites.html', docHead('כרטיסי הזמנה',
-      `.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}.c{display:flex;gap:12px;align-items:center;border:2px dashed #6366f1;border-radius:14px;padding:12px;page-break-inside:avoid}
-       .c img{width:120px;height:120px}.c h2{margin:0;font-size:18px}.c p{margin:2px 0;color:#475569;font-size:12px}
-       .code{font:900 26px monospace;letter-spacing:6px;color:#1e1b4b;direction:ltr;text-align:right}small{color:#64748b;font-size:10px}`)
-      + `<h1>${esc(S.settings.event_name)} – כרטיסי הזמנה</h1><div class="g">${cards}</div></body></html>`, 'text/html');
+      return `<div class="b">
+        <div class="n"><div class="fn">${esc(p.first_name)}</div><div class="ln">${esc(p.last_name)}</div></div>
+        <div class="qc"><img class="q" src="${qrDataUrl(`${APP_URL}#join/${code}`)}" alt=""/><div class="c">קוד: <b>${esc(code)}</b></div></div>
+        <div class="t">כנס משפחת זכרביץ 2026</div>
+      </div>`;
+    }).filter(Boolean);
+
+    const sheets = [];
+    for (let i = 0; i < badges.length; i += 10) sheets.push(`<section class="s">${badges.slice(i, i + 10).join('')}</section>`);
+
+    download('invites.html', `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="UTF-8">
+<title>תגי שם – כנס משפחת זכרביץ 2026</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; background: #fff;
+               -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* A4 = 210×297 mm; 2×90 mm columns, 5×55 mm rows, centred */
+  .s { width: 210mm; height: 297mm; padding: 11mm 15mm; display: grid;
+       grid-template-columns: repeat(2, 90mm); grid-template-rows: repeat(5, 55mm);
+       page-break-after: always; break-after: page; }
+  .s:last-child { page-break-after: auto; break-after: auto; }
+  .b { width: 90mm; height: 55mm; border: 0.2mm dashed #94a3b8; /* cut line */
+       display: grid; grid-template-columns: 1fr 34mm; grid-template-rows: 1fr 9mm;
+       column-gap: 3mm; padding: 4mm 4mm 0 4mm; overflow: hidden; }
+  .n { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; justify-content: center;
+       text-align: right; overflow: hidden; }
+  .fn, .ln { font-size: 27px; font-weight: 900; line-height: 1.15; white-space: nowrap; } /* 1.5 × previous 18px */
+  .ln { font-weight: 700; }
+  .qc { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .q { width: 31mm; height: 31mm; display: block; } /* includes 4-module quiet zone */
+  .c { font-size: 9pt; color: #334155; margin-top: 0.3mm; white-space: nowrap; }
+  .c b { font-family: 'Courier New', monospace; font-size: 11pt; letter-spacing: 0.6mm; color: #0f172a; direction: ltr; unicode-bidi: isolate; }
+  .t { grid-column: 1 / span 2; grid-row: 2; border-top: 0.3mm solid #4f46e5; display: flex;
+       align-items: center; justify-content: center; font-size: 11pt; font-weight: 700; color: #1e1b4b; }
+  @media screen { body { background: #e2e8f0; } .s { background: #fff; margin: 8mm auto; box-shadow: 0 2px 12px rgba(0,0,0,.15); } }
+</style></head><body>${sheets.join('')}
+<script>
+  // Very long names: shrink that line only, so it stays inside the badge
+  document.querySelectorAll('.fn, .ln').forEach((el) => {
+    let px = 27;
+    while (el.scrollWidth > el.parentElement.clientWidth && px > 14) el.style.fontSize = (--px) + 'px';
+  });
+</script></body></html>`, 'text/html');
   },
 
   async exportBook() {

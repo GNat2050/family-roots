@@ -2,6 +2,7 @@ import { sb } from '../supabase.js';
 import { S, me, P, avatar, bname, bshort, fullName, scanCount, hasScanned } from '../store.js';
 import { esc, br, actions, toast, fail, openModal, closeModal, loadScript, safeHandle } from '../util.js';
 import { APP_URL } from '../config.js';
+import { drawQR } from '../qr.js';
 
 const JSQR_URL = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
 export const badgeUrl = (id) => `${APP_URL}#scan/${id}`;
@@ -51,10 +52,10 @@ export function renderQR() {
 
 export function mountQR() {
   const box = document.getElementById('myQrCodeBox');
-  if (!box || !window.QRCode) return;
-  box.innerHTML = '';
-  new window.QRCode(box, { text: badgeUrl(S.meId), width: 180, height: 180, colorDark: '#1e1b4b', colorLight: '#ffffff',
-                           correctLevel: window.QRCode.CorrectLevel.M });
+  if (!box) return;
+  const c = drawQR(document.createElement('canvas'), badgeUrl(S.meId), { size: 360, dark: '#000000' });
+  c.style.cssText = 'width:200px;height:200px;image-rendering:pixelated';
+  box.replaceChildren(c);
 }
 
 // ---------- person card after a scan ----------
