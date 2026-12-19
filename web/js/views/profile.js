@@ -69,7 +69,7 @@ export function renderProfile() {
           </div>
         </div>
         <div class="pt-2 border-t border-slate-100">
-          <label for="newFact" class="text-xs font-bold text-slate-500 block mb-1.5">עובדות "הידעת?" למי שיסרוק אותי</label>
+          <label for="newFact" class="text-xs font-bold text-slate-500 block mb-1.5">🤫 עובדות מפתיעות – לא מוצגות למי שסורק אותך, הוא צריך לנחש אותן בשיחה</label>
           <ul class="space-y-1.5 mb-2">
             ${m.facts.map((f, i) => `
               <li class="bg-amber-50/70 border border-amber-200/70 rounded-xl px-3 py-2 text-xs text-slate-800 flex items-center justify-between gap-2">
@@ -134,7 +134,7 @@ Object.assign(actions, {
     if (!val) return;
     inp.value = '';
     inp.blur();
-    try { toast(`העובדה נוספה לתג שלך${gained(await updateMe({ facts: [...me().facts, val] }))}`); } catch (e) { fail(e); }
+    try { toast(`העובדה נשמרה – עכשיו שינחשו אותה 😉${gained(await updateMe({ facts: [...me().facts, val] }))}`); } catch (e) { fail(e); }
   },
   async removeFact(i) {
     const f = [...me().facts]; f.splice(+i, 1);

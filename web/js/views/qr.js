@@ -22,6 +22,14 @@ export function renderQR() {
             <p class="text-[11px] text-indigo-600 font-bold mt-0.5">סרקתי ${scanCount(m.id)} • ⭐ ${m.score} נק׳</p>
           </div>
         </div>
+        ${m.hobbies.length ? `
+        <div class="flex flex-wrap justify-center gap-1.5 mt-2">${m.hobbies.map((h) => `<span class="bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold px-2 py-0.5 rounded-full">#${esc(h)}</span>`).join('')}</div>` : ''}
+        ${m.facts.length ? `
+          <details class="mt-3 text-right bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2">
+            <summary class="text-xs font-black text-amber-900 cursor-pointer">🤫 העובדה המפתיעה שלי – 👁️ הצג</summary>
+            <ul class="space-y-1 text-xs text-slate-800 mt-2">${m.facts.map((f) => `<li>💡 ${esc(f)}</li>`).join('')}</ul>
+            <p class="text-[11px] text-amber-800 mt-1.5">רק את/ה רואה אותה. מי שיסרוק אותך יצטרך לנחש אותה בשיחה – אל תגלו בקלות 😉</p>
+          </details>` : `<a href="#profile" class="block mt-3 text-[11px] font-bold text-amber-800">💡 הוסיפו עובדה מפתיעה בפרופיל – מי שיסרוק אתכם ינסה לנחש אותה</a>`}
         <div class="my-4 flex justify-center">
           <div id="myQrCodeBox" class="p-3 bg-white rounded-2xl border-2 border-dashed border-indigo-300"></div>
         </div>
@@ -66,7 +74,7 @@ export function showPerson(id, result = null) {
   const shared = m.hobbies.filter((h) => t.hobbies.some((x) => x.toLowerCase() === h.toLowerCase()));
   const opener = shared.length
     ? `היי ${t.first_name}! ראיתי שגם את/ה בעניין של ${shared[0]} – איך התחלת עם זה?`
-    : t.facts[0] ? `היי ${t.first_name}! איזה מגניב ש${t.facts[0]} – ספר/י לי על זה!` : `היי ${t.first_name}! מאיזה צד של המשפחה את/ה?`;
+    : t.facts.length ? `היי ${t.first_name}! שמעתי שיש עליך עובדה מפתיעה – מותר לי לנחש? 🤔` : `היי ${t.first_name}! מאיזה צד של המשפחה את/ה?`;
   const badge = result
     ? (result.is_new
         ? (foreign ? `🚨 קרוב משבט אחר! (+${result.points} נק׳)` : `✅ קרוב מאותו שבט (+${result.points} נק׳)`)
@@ -84,10 +92,17 @@ export function showPerson(id, result = null) {
       <h3 class="text-xl font-black text-slate-900 mt-2">${esc(fullName(t))}</h3>
       <p class="text-xs font-bold text-indigo-700">${esc(bname(t.branch_id))}${t.generation ? ' • ' + esc(t.generation) : ''}</p>
       ${t.bio ? `<p class="text-xs text-slate-600 mt-1">${esc(t.bio)}</p>` : ''}
+      ${(t.profession || t.army) ? `
+        <div class="grid grid-cols-2 gap-2 mt-3 text-right text-xs">
+          ${t.profession ? `<div class="bg-slate-50 p-2 rounded-xl border border-slate-100 ${t.army ? '' : 'col-span-2'}"><div class="text-[10px] text-slate-400 font-bold">💼 מקצוע / עיסוק</div><div class="font-bold text-slate-800">${esc(t.profession)}</div></div>` : ''}
+          ${t.army ? `<div class="bg-slate-50 p-2 rounded-xl border border-slate-100 ${t.profession ? '' : 'col-span-2'}"><div class="text-[10px] text-slate-400 font-bold">🎖️ שירות / מסגרת</div><div class="font-bold text-slate-800">${esc(t.army)}</div></div>` : ''}
+        </div>` : ''}
+      ${t.hobbies.length ? `
+        <div class="flex flex-wrap justify-center gap-1.5 mt-2">${t.hobbies.map((h) => `<span class="bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold px-2 py-0.5 rounded-full">#${esc(h)}</span>`).join('')}</div>` : ''}
       ${t.facts.length ? `
-        <div class="bg-slate-50 rounded-2xl p-3 mt-3 text-right border border-slate-200">
-          <div class="text-xs font-black text-slate-800 mb-1.5">🔥 דברים מפתיעים עליו/ה</div>
-          <ul class="space-y-1.5 text-xs text-slate-700">${t.facts.map((f) => `<li>⭐ ${esc(f)}</li>`).join('')}</ul>
+        <div class="bg-amber-50 rounded-2xl p-3 mt-3 text-right border border-amber-200">
+          <div class="text-xs font-black text-amber-900">🤫 ל${esc(t.first_name)} יש ${t.facts.length === 1 ? 'עובדה מפתיעה' : t.facts.length + ' עובדות מפתיעות'}</div>
+          <p class="text-[11px] text-amber-800 mt-0.5">היא לא מוצגת כאן – נסו לנחש אותה בשיחה!</p>
         </div>` : ''}
       <div class="bg-indigo-50 rounded-2xl p-3 mt-2.5 text-right border border-indigo-200">
         <div class="text-[11px] font-black text-indigo-800 mb-1">💬 משפט פתיחה</div>
