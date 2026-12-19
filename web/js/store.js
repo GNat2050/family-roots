@@ -102,11 +102,36 @@ let channel = null;
 
 export function subscribe() {
   if (channel) sb.removeChannel(channel);
-  channel = sb.channel('live');
+  const ch = sb.channel('live');
+  channel = ch;
   for (const table of LIVE_TABLES) {
-    channel.on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => apply(table, payload));
+    ch.on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => apply(table, payload));
   }
-  channel.subscribe();
+  // Live updates can be dropped (connection blips, or the free plan's message limit during a burst
+  // such as a 58-row import). A screen that missed them would keep showing old data, so whenever the
+  // channel errors out or comes back, reload everything from the server.
+  let wasDown = false;
+  ch.subscribe((status) => {
+    if (ch !== channel) return; // status of a channel we already replaced
+    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { wasDown = true; resyncSoon(); }
+    else if (status === 'SUBSCRIBED' && wasDown) { wasDown = false; resyncSoon(); }
+  });
+}
+
+let resyncTimer = null;
+export function resyncSoon(delay = 3000) {
+  if (resyncTimer) return;
+  resyncTimer = setTimeout(async () => {
+    resyncTimer = null;
+    try { await loadAll(); requestRender(); } catch (e) { console.warn('resync failed', e); }
+  }, delay);
+}
+
+// Admin: reread the participant list right after a change, without waiting for realtime
+export async function loadParticipants() {
+  const rows = await q(sb.from('participants').select('*'));
+  S.participants = new Map(rows.map((p) => [p.id, p]));
+  collectUrls();
 }
 
 function upsertById(list, row) {

@@ -1,5 +1,5 @@
 import { sb } from './supabase.js';
-import { S, me, isAdmin, loadAll, subscribe, roundLive, serverNow, fullName, ensureBound } from './store.js';
+import { S, me, isAdmin, loadAll, subscribe, roundLive, serverNow, fullName, ensureBound, resyncSoon } from './store.js';
 import { actions, setRenderer, requestRender, toast, fail, closeModal, modalIsOpen, mmss } from './util.js';
 import { renderLogin, renderConsent } from './views/login.js';
 import { renderHub } from './views/hub.js';
@@ -211,6 +211,9 @@ async function boot() {
       <button onclick="location.reload()" class="bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl text-sm">ניסיון חוזר</button></div>`;
   }
 }
+
+// Safety net: even with realtime working, reread everything every 3 minutes while the app is on screen
+setInterval(() => { if (S.loaded && !document.hidden) resyncSoon(0); }, 3 * 60 * 1000);
 
 // Phones suspend tabs; realtime events missed while asleep are recovered by a full reload
 let hiddenAt = 0;

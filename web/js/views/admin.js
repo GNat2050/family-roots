@@ -1,6 +1,6 @@
 import { sb } from '../supabase.js';
-import { S, me, isMaster, loadAdmin, bshort, bname, fullName, scanCount, imgUrl, avatar } from '../store.js';
-import { esc, actions, toast, fail, openModal, closeModal, download, hm, qrDataUrl, requestRender } from '../util.js';
+import { S, me, isMaster, loadAdmin, loadParticipants, bshort, bname, fullName, scanCount, imgUrl, avatar } from '../store.js';
+import { esc, actions, toast, fail, openModal, closeModal, download, hm, qrDataUrl, requestRender, confirmModal } from '../util.js';
 import { APP_URL } from '../config.js';
 import { badgeUrl } from './qr.js';
 
@@ -16,7 +16,22 @@ async function rpc(name, args) {
 const branchDrafts = {};
 const draftOf = (b, field) => branchDrafts[`${field}${b.id}`] ?? b[field];
 
-const refreshAdmin = async () => { await loadAdmin(); requestRender(); };
+// After any admin change reread participants too: don't rely on realtime for what the admin just did
+const refreshAdmin = async () => { await Promise.all([loadAdmin(), loadParticipants()]); requestRender(); };
+
+// Same normalisation as _name_key() on the server: ignore spaces, quotes, geresh, hyphens, case
+export const nameKey = (first, last) => `${first || ''}${last || ''}`.replace(/[\s"׳'`-]/g, '').toLowerCase();
+const duplicateGroups = () => {
+  const by = new Map();
+  for (const p of S.participants.values()) {
+    const k = nameKey(p.first_name, p.last_name);
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(p);
+  }
+  // Keep-first order: linked to a phone, then more points, then older
+  return [...by.values()].filter((g) => g.length > 1).map((g) => g.sort((a, b) =>
+    (!!b.auth_uid - !!a.auth_uid) || (b.score - a.score) || String(a.created_at).localeCompare(String(b.created_at))));
+};
 
 export function renderAdmin(mode) {
   const m = me();
@@ -35,6 +50,38 @@ export function renderAdmin(mode) {
       </div>
       ${mode === 'setup' ? renderSetup(master, m) : renderExport()}
     </div>`;
+}
+
+function renderDuplicates() {
+  const groups = duplicateGroups();
+  if (!groups.length) return '';
+  const codeOf = (id) => S.invites.find((i) => i.participant_id === id)?.code || '—';
+  const day = (iso) => (iso ? new Date(iso).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' }) + ' ' + hm(iso) : '');
+  return box(`
+    <h3 class="font-black text-sm text-slate-900">🧑‍🤝‍🧑 שמות כפולים (${groups.length})</h3>
+    <p class="text-[11px] text-slate-500">אותו שם מופיע יותר מפעם אחת. הרשומה הראשונה בכל קבוצה היא זו שכדאי להשאיר (מחוברת לטלפון / עם נקודות / הוותיקה).
+      מחיקת כפיל מעבירה את הקלפים שלו לרשומה שנשארת. הקוד של הכפיל יפסיק לעבוד, אז אם כבר מסרתם אותו לאדם – תנו לו את הקוד של הרשומה שנשארת.
+      אם אלה שני אנשים שונים באותו שם – אל תמחקו, ועדיף להוסיף לאחד מהם סימן מבדיל בשם.</p>
+    ${groups.map((g) => `
+      <div class="border border-amber-200 bg-amber-50/60 rounded-2xl p-2 space-y-1.5">
+        ${g.map((p, i) => `
+          <div class="bg-white rounded-xl border border-slate-100 p-2 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-extrabold">${i === 0 ? '✅ ' : ''}${esc(fullName(p))}</span>
+              <span class="font-mono font-black tracking-widest" dir="ltr">${esc(codeOf(p.id))}</span>
+            </div>
+            <div class="text-[11px] text-slate-500 mt-0.5">גיל ${p.age} • ${esc(bshort(p.branch_id))} • ${p.score} נק׳ •
+              ${p.auth_uid ? '<span class="text-emerald-700 font-bold">● מחובר</span>' : '○ לא התחבר'} • נוצר ${day(p.created_at)}
+              ${p.generation ? ' • ' + esc(p.generation) : ''}</div>
+            <div class="flex gap-1.5 mt-1.5">
+              <button data-act="editParticipant" data-arg="${p.id}" class="bg-white border border-slate-200 px-2 py-1 rounded-lg font-bold">✏️ עריכה</button>
+              ${i > 0 && !p.auth_uid && p.score === 0 && p.role === 'player'
+                ? `<button data-act="removeDuplicate" data-arg="${p.id}|${g[0].id}" class="bg-rose-600 text-white px-2 py-1 rounded-lg font-bold">🗑️ מחיקת הכפיל</button>`
+                : i > 0 ? '<span class="text-[11px] text-slate-400 self-center">מחובר/פעיל – לא נמחק אוטומטית</span>' : ''}
+            </div>
+          </div>`).join('')}
+      </div>`).join('')}
+  `);
 }
 
 function renderSetup(master, m) {
@@ -109,6 +156,8 @@ function renderSetup(master, m) {
       <textarea id="csvCards" rows="4" dir="rtl" placeholder="חתונות במשפחה, החופה בצפת, 1, חגיגות, 1972 – החתונה הראשונה בצפון" class="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-mono"></textarea>
       <button data-act="importCards" class="w-full bg-slate-800 text-white font-extrabold py-2 rounded-xl text-xs">ייבוא קלפים</button>
     `) : ''}
+
+    ${master ? renderDuplicates() : ''}
 
     ${box(`
       <div class="flex items-center justify-between">
@@ -279,6 +328,8 @@ Object.assign(actions, {
   async addParticipant() {
     const v = (id) => document.getElementById(id).value.trim();
     if (!v('nFirst')) { toast('נא למלא שם פרטי'); return; }
+    const dup = [...S.participants.values()].find((p) => nameKey(p.first_name, p.last_name) === nameKey(v('nFirst'), v('nLast')));
+    if (dup && !(await confirmModal(`${fullName(dup)} כבר קיים/ת ברשימה (גיל ${dup.age}, ${bshort(dup.branch_id)}). להוסיף בכל זאת משתתף חדש באותו שם?`, { ok: 'להוסיף בכל זאת' }))) return;
     try {
       const r = await rpc('admin_upsert_participant', { p: {
         first_name: v('nFirst'), last_name: v('nLast'), age: parseInt(v('nAge'), 10) || 30,
@@ -295,8 +346,13 @@ Object.assign(actions, {
     const rows = lines('csvPeople');
     if (!rows.length) return;
     const out = [];
+    await loadParticipants(); // compare against the current server list, not a stale screen
+    const existing = new Set([...S.participants.values()].map((p) => nameKey(p.first_name, p.last_name)));
     for (const line of rows) { // sequential: ~50 rows, keeps codes in input order
       const [first, last, age, branch, prof, hobbies] = splitRow(line);
+      const key = nameKey(first, last);
+      if (existing.has(key)) { out.push({ name: `${first} ${last || ''}`, error: 'דולג – כבר קיים' }); continue; }
+      existing.add(key); // also catches the same name twice inside one paste
       try {
         const r = await rpc('admin_upsert_participant', { p: {
           first_name: first, last_name: last || '', age: parseInt(age, 10) || 30,
@@ -324,6 +380,21 @@ Object.assign(actions, {
     }
     document.getElementById('csvCards').value = '';
     toast(`יובאו ${ok} קלפים${bad ? `, ${bad} שורות נכשלו` : ''}. זכרו לחלק קלפים מחדש.`);
+  },
+
+  async removeDuplicate(arg) {
+    const [removeId, keepId] = String(arg).split('|');
+    const r = S.participants.get(removeId), k = S.participants.get(keepId);
+    if (!r || !k) return;
+    const rc = S.invites.find((i) => i.participant_id === removeId)?.code || '—';
+    const kc = S.invites.find((i) => i.participant_id === keepId)?.code || '—';
+    if (!(await confirmModal(`למחוק את הכפיל של ${fullName(r)} (קוד ${rc})? נשארת הרשומה עם הקוד ${kc}. הקלפים של הכפיל יעברו אליה.`, { ok: '🗑️ מחיקת הכפיל', danger: true }))) return;
+    try {
+      const res = await rpc('admin_remove_duplicate', { p_remove: removeId, p_keep: keepId });
+      S.participants.delete(removeId);
+      await refreshAdmin();
+      toast('הכפיל נמחק' + (res.cards_moved ? ` (${res.cards_moved} קלפים הועברו)` : ''));
+    } catch (e) { fail(e); }
   },
 
   async resetCode(id) {
