@@ -1,6 +1,6 @@
 import { esc } from '../util.js';
 
-export function renderLogin(prefill = '') {
+export function renderLogin(prefill = '', note = '') {
   return `
     <div class="min-h-[80vh] flex flex-col justify-center gap-5">
       <div class="text-center">
@@ -8,6 +8,7 @@ export function renderLogin(prefill = '') {
         <h1 class="text-2xl font-black text-indigo-950 mt-3">רבעיות השושלת</h1>
         <p class="text-sm text-slate-500 mt-1">הזינו את הקוד האישי שקיבלתם מהמארגנים</p>
       </div>
+      ${note ? `<div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-3 text-xs font-bold leading-relaxed">${note}</div>` : ''}
       <div class="bg-white rounded-3xl p-5 card-shadow border border-slate-100 space-y-3">
         <label for="inviteCode" class="text-xs font-bold text-slate-600 block">קוד אישי (6 תווים)</label>
         <input id="inviteCode" value="${esc(prefill)}" maxlength="6" autocomplete="one-time-code"

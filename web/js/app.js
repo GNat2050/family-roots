@@ -170,8 +170,14 @@ actions.consent = async () => {
 function showLogin() {
   showChrome(false);
   const { name, arg } = parseHash();
-  main.innerHTML = renderLogin(name === 'join' ? arg : '');
-  if (name === 'join' && arg) claim(arg); // invite QR: one tap to enter
+  // A name badge (#scan/<id>) never logs anyone in: the scanner enters with THEIR OWN code first,
+  // and the scan completes after login (the hash survives the reload in claim()).
+  const scanNote = name === 'scan' && arg
+    ? 'סרקתם תג שם של משתתף. כדי לראות את כרטיס השחקן שלו, היכנסו קודם עם הקוד האישי <b>שלכם</b> (מכרטיס הכניסה).<br/>'
+      + 'האפליקציה פתוחה אצלכם באייקון במסך הבית? חזרו אליה וסרקו עם כפתור הסריקה שבתוכה.'
+    : '';
+  main.innerHTML = renderLogin(name === 'join' ? arg : '', scanNote);
+  if (name === 'join' && arg) claim(arg); // personal entry card: one tap to enter
 }
 
 async function start() {

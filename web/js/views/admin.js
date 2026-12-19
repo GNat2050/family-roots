@@ -2,6 +2,7 @@ import { sb } from '../supabase.js';
 import { S, me, isMaster, loadAdmin, bshort, bname, fullName, scanCount, imgUrl, avatar } from '../store.js';
 import { esc, actions, toast, fail, openModal, closeModal, download, hm, qrDataUrl, requestRender } from '../util.js';
 import { APP_URL } from '../config.js';
+import { badgeUrl } from './qr.js';
 
 const box = (inner) => `<div class="bg-white rounded-3xl p-4 card-shadow border border-slate-100 space-y-3">${inner}</div>`;
 const inp = (id, ph, extra = '') => `<input id="${id}" placeholder="${ph}" ${extra} class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm" />`;
@@ -160,7 +161,8 @@ function renderExport() {
     ${box(`
       <h3 class="font-black text-base text-slate-900">🎁 הורדות</h3>
       ${[
-        ['exportInvites', '🎟️ תגי שם להדפסה (90×55 מ״מ)', 'שם, QR וקוד אישי לגיבוי • 10 תגים לדף A4', 'from-indigo-600 to-purple-700 text-white'],
+        ['exportBadges', '🏷️ תגי שם לענידה (90×55 מ״מ)', 'שם גדול + QR לצפייה בכרטיס השחקן בלבד • 10 לדף A4', 'from-indigo-600 to-purple-700 text-white'],
+        ['exportEntryCards', '🔑 כרטיסי כניסה אישיים (90×55 מ״מ)', 'QR וקוד שמכניסים לאפליקציה • לחלוקה בכניסה, לא לענידה', 'from-rose-600 to-rose-800 text-white'],
         ['exportBook', '📖 ספר זיכרונות (HTML)', 'גביעים, טבלת משתתפים וכל תמונות האלבום', 'from-pink-600 to-rose-700 text-white'],
         ['exportCerts', '🏅 תעודות הוקרה להדפסה', 'תעודה לכל משתתף עם התמונה וההישגים', 'from-amber-500 to-orange-600 text-slate-950'],
         ['exportJson', '💾 גיבוי נתונים מלא (JSON)', 'לשמירה לפני מחיקת הנתונים מהשרת', 'from-slate-700 to-slate-900 text-white'],
@@ -188,7 +190,7 @@ function showCodes(rows) {
     <div class="space-y-1 max-h-[50vh] overflow-y-auto text-sm">
       ${rows.map((r) => `<div class="flex justify-between border-b border-slate-100 py-1"><span>${esc(r.name)}</span><span class="font-mono font-black tracking-widest" dir="ltr">${esc(r.code || r.error || '')}</span></div>`).join('')}
     </div>
-    <p class="text-[11px] text-slate-500 mt-2">תגי שם להדפסה: לשונית "תשורות והורדות".</p>
+    <p class="text-[11px] text-slate-500 mt-2">כרטיסי כניסה ותגי שם להדפסה: לשונית "תשורות והורדות".</p>
     <button data-act="closeModal" class="w-full mt-3 bg-indigo-600 text-white font-extrabold py-2.5 rounded-xl text-xs">סגירה</button>`);
 }
 
@@ -201,6 +203,59 @@ async function toDataUrl(url) {
   } catch { return ''; }
 }
 const docHead = (title, css) => `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:0;padding:24px}${css}</style></head><body>`;
+
+// ---------- printable 90×55 mm cards (name badges / entry cards) ----------
+const sortedPeople = () => [...S.participants.values()]
+  .sort((a, b) => a.branch_id - b.branch_id || a.first_name.localeCompare(b.first_name, 'he'));
+
+function printCards(filename, title, cards) {
+  const sheets = [];
+  for (let i = 0; i < cards.length; i += 10) sheets.push(`<section class="s">${cards.slice(i, i + 10).join('')}</section>`);
+  download(filename, `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="UTF-8">
+<title>${esc(title)}</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; background: #fff;
+               -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* A4 = 210×297 mm; 2×90 mm columns, 5×55 mm rows, centred. Print at 100% / actual size. */
+  .s { width: 210mm; height: 297mm; padding: 11mm 15mm; display: grid;
+       grid-template-columns: repeat(2, 90mm); grid-template-rows: repeat(5, 55mm);
+       page-break-after: always; break-after: page; }
+  .s:last-child { page-break-after: auto; break-after: auto; }
+  .b { width: 90mm; height: 55mm; border: 0.2mm dashed #94a3b8; /* cut line */
+       display: grid; grid-template-columns: 1fr 30mm; column-gap: 3mm; padding: 3mm 4mm 0 4mm; overflow: hidden; }
+  .badge { grid-template-rows: 1fr 9mm; }
+  .entry { grid-template-rows: 7mm 1fr 8mm; }
+  .n { grid-column: 1; display: flex; flex-direction: column; justify-content: center; text-align: right; overflow: hidden; }
+  .badge .n, .badge .qc { grid-row: 1; }
+  .entry .n, .entry .qc { grid-row: 2; }
+  .fn { font-size: 42px; font-weight: 900; line-height: 1.1; white-space: nowrap; } /* name enlarged */
+  .ln { font-size: 32px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+  .en { font-size: 22px; font-weight: 900; line-height: 1.15; }
+  .hint { font-size: 8.5pt; color: #475569; margin-top: 1.5mm; line-height: 1.3; }
+  .qc { grid-column: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .q { width: 28mm; height: 28mm; display: block; } /* includes the QR quiet zone */
+  .c { font-size: 8.5pt; color: #334155; margin-top: 0.3mm; white-space: nowrap; }
+  .c b { font-family: 'Courier New', monospace; font-size: 11pt; letter-spacing: 0.6mm; color: #0f172a; direction: ltr; unicode-bidi: isolate; }
+  .h { grid-column: 1 / span 2; grid-row: 1; background: #9f1239; color: #fff; font-size: 10pt; font-weight: 700;
+       display: flex; align-items: center; justify-content: center; margin: -3mm -4mm 0; }
+  .t { grid-column: 1 / span 2; border-top: 0.3mm solid #4f46e5; display: flex;
+       align-items: center; justify-content: center; font-size: 11pt; font-weight: 700; color: #1e1b4b; }
+  .badge .t { grid-row: 2; }
+  .entry .t { grid-row: 3; }
+  .warn { border-top-color: #9f1239; color: #9f1239; font-size: 9pt; }
+  @media screen { body { background: #e2e8f0; } .s { background: #fff; margin: 8mm auto; box-shadow: 0 2px 12px rgba(0,0,0,.15); } }
+</style></head><body>${sheets.join('')}
+<script>
+  // Very long names: shrink that line only, so it stays inside the card
+  document.querySelectorAll('.fn, .ln, .en').forEach((el) => {
+    let px = parseFloat(getComputedStyle(el).fontSize);
+    while ((el.scrollWidth > el.parentElement.clientWidth || el.scrollHeight > el.clientHeight + 2 && el.classList.contains('en')) && px > 12)
+      el.style.fontSize = (--px) + 'px';
+  });
+</script></body></html>`, 'text/html');
+}
 
 Object.assign(actions, {
   async startRound() {
@@ -378,58 +433,33 @@ Object.assign(actions, {
   },
 
   // ---------- exports ----------
-  // Name badges, 90×55 mm each, 2×5 per A4 sheet with cut lines.
-  // Content: first name, last name, QR (opens the app with the personal code), typed code fallback, event title.
-  exportInvites() {
-    const people = [...S.participants.values()]
-      .sort((a, b) => a.branch_id - b.branch_id || a.first_name.localeCompare(b.first_name, 'he'));
-    const badges = people.map((p) => {
+  // Two different cards, both 90×55 mm, 10 per A4 sheet with cut lines:
+  //  * name badge (worn): big name + READ-ONLY QR (#scan/<id>). Scanning it shows the player card
+  //    and records a scan; it can never log anyone in.
+  //  * personal entry card (handed over at the entrance, not worn): QR #join/<code> + the code,
+  //    logs that person into the app. Anyone holding it can enter as them.
+  exportBadges() {
+    const cards = sortedPeople().map((p) => `<div class="b badge">
+        <div class="n"><div class="fn">${esc(p.first_name)}</div><div class="ln">${esc(p.last_name)}</div></div>
+        <div class="qc"><img class="q" src="${qrDataUrl(badgeUrl(p.id))}" alt=""/><div class="c">סרקו להיכרות</div></div>
+        <div class="t">כנס משפחת זכרביץ 2026</div>
+      </div>`);
+    printCards('name-badges.html', 'תגי שם – כנס משפחת זכרביץ 2026', cards);
+  },
+
+  exportEntryCards() {
+    const cards = sortedPeople().map((p) => {
       const code = S.invites.find((i) => i.participant_id === p.id)?.code;
       if (!code) return '';
-      return `<div class="b">
-        <div class="n"><div class="fn">${esc(p.first_name)}</div><div class="ln">${esc(p.last_name)}</div></div>
+      return `<div class="b entry">
+        <div class="h">🔑 כרטיס כניסה אישי</div>
+        <div class="n"><div class="en">${esc(fullName(p))}</div>
+          <div class="hint">סרקו בכניסה כדי להיכנס לאפליקציה ולעדכן את הפרטים</div></div>
         <div class="qc"><img class="q" src="${qrDataUrl(`${APP_URL}#join/${code}`)}" alt=""/><div class="c">קוד: <b>${esc(code)}</b></div></div>
-        <div class="t">כנס משפחת זכרביץ 2026</div>
+        <div class="t warn">אישי – לא לענוד ולא למסור לאחרים</div>
       </div>`;
     }).filter(Boolean);
-
-    const sheets = [];
-    for (let i = 0; i < badges.length; i += 10) sheets.push(`<section class="s">${badges.slice(i, i + 10).join('')}</section>`);
-
-    download('invites.html', `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="UTF-8">
-<title>תגי שם – כנס משפחת זכרביץ 2026</title>
-<style>
-  @page { size: A4; margin: 0; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; background: #fff;
-               -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  /* A4 = 210×297 mm; 2×90 mm columns, 5×55 mm rows, centred */
-  .s { width: 210mm; height: 297mm; padding: 11mm 15mm; display: grid;
-       grid-template-columns: repeat(2, 90mm); grid-template-rows: repeat(5, 55mm);
-       page-break-after: always; break-after: page; }
-  .s:last-child { page-break-after: auto; break-after: auto; }
-  .b { width: 90mm; height: 55mm; border: 0.2mm dashed #94a3b8; /* cut line */
-       display: grid; grid-template-columns: 1fr 34mm; grid-template-rows: 1fr 9mm;
-       column-gap: 3mm; padding: 4mm 4mm 0 4mm; overflow: hidden; }
-  .n { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; justify-content: center;
-       text-align: right; overflow: hidden; }
-  .fn, .ln { font-size: 27px; font-weight: 900; line-height: 1.15; white-space: nowrap; } /* 1.5 × previous 18px */
-  .ln { font-weight: 700; }
-  .qc { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  .q { width: 31mm; height: 31mm; display: block; } /* includes 4-module quiet zone */
-  .c { font-size: 9pt; color: #334155; margin-top: 0.3mm; white-space: nowrap; }
-  .c b { font-family: 'Courier New', monospace; font-size: 11pt; letter-spacing: 0.6mm; color: #0f172a; direction: ltr; unicode-bidi: isolate; }
-  .t { grid-column: 1 / span 2; grid-row: 2; border-top: 0.3mm solid #4f46e5; display: flex;
-       align-items: center; justify-content: center; font-size: 11pt; font-weight: 700; color: #1e1b4b; }
-  @media screen { body { background: #e2e8f0; } .s { background: #fff; margin: 8mm auto; box-shadow: 0 2px 12px rgba(0,0,0,.15); } }
-</style></head><body>${sheets.join('')}
-<script>
-  // Very long names: shrink that line only, so it stays inside the badge
-  document.querySelectorAll('.fn, .ln').forEach((el) => {
-    let px = 27;
-    while (el.scrollWidth > el.parentElement.clientWidth && px > 14) el.style.fontSize = (--px) + 'px';
-  });
-</script></body></html>`, 'text/html');
+    printCards('entry-cards.html', 'כרטיסי כניסה אישיים – כנס משפחת זכרביץ 2026', cards);
   },
 
   async exportBook() {
