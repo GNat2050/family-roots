@@ -1,5 +1,5 @@
 import { sb } from '../supabase.js';
-import { S, me, avatar, bname, fullName } from '../store.js';
+import { S, me, avatar, bname, fullName, ensureBound } from '../store.js';
 import { esc, br, STICKERS, actions, toast, fail, openModal, closeModal, squareImage, requestRender } from '../util.js';
 
 const isMinorSocial = (p) => p.age < (S.settings?.social_min_age ?? 16);
@@ -25,7 +25,7 @@ export function renderProfile() {
           <div class="mt-3">
             <div class="flex items-center gap-2">
               <h2 class="text-xl font-black text-slate-900">${esc(fullName(m))}</h2>
-              <span class="text-xs font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">גיל ${m.age}</span>
+              <button data-act="editAge" class="text-xs font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">גיל ${m.age} ✏️</button>
             </div>
             ${m.generation ? `<p class="text-xs font-bold text-indigo-700 mt-0.5">${esc(m.generation)}</p>` : ''}
           </div>
@@ -215,6 +215,7 @@ Object.assign(actions, {
     if (!file) return;
     try {
       toast('מעלה תמונה…');
+      if (!(await ensureBound())) return;
       const blob = await squareImage(file, 512);
       const path = `${S.meId}/avatar-${Date.now()}.jpg`;
       const { error } = await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' });
@@ -223,6 +224,34 @@ Object.assign(actions, {
       const prev = document.getElementById('selfiePreview');
       if (prev) prev.src = URL.createObjectURL(blob);
       toast('הסלפי נשמר והועלה לאלבום' + gained(pts));
+    } catch (e) { fail(e); }
+  },
+  editAge() {
+    const m = me();
+    const minor = m.age < 18;
+    openModal(`
+      <h3 class="font-black text-base text-slate-900 mb-1">🎂 עדכון גיל</h3>
+      <p class="text-xs text-slate-500 mb-3">${minor
+        ? 'אפשר להוריד את הגיל כאן. להעלאת גיל פנו למוביל/ת השבט.'
+        : 'הגיל קובע הגבלות לצעירים: מתחת ל-18 נדרש אישור הורה, ומתחת ל-16 הצ׳ט בהודעות מוכנות בלבד וללא רשתות חברתיות.'}</p>
+      <input id="ageInput" type="number" inputmode="numeric" min="1" max="${minor ? m.age : 120}" value="${m.age}" data-enter="saveAge"
+        class="w-full border-2 border-slate-200 focus:border-indigo-600 rounded-xl px-3 py-2.5 text-lg font-black text-center outline-none" />
+      <div class="flex gap-2 mt-3">
+        <button data-act="saveAge" class="flex-1 bg-indigo-600 text-white font-extrabold py-2.5 rounded-xl text-xs">שמירה</button>
+        <button data-act="closeModal" class="px-4 py-2.5 bg-slate-100 text-slate-600 font-bold rounded-xl text-xs">ביטול</button>
+      </div>`);
+  },
+  async saveAge() {
+    const age = parseInt(document.getElementById('ageInput')?.value, 10);
+    if (!(age >= 1 && age <= 120)) { toast('גיל לא תקין (1–120)'); return; }
+    try {
+      const { data, error } = await sb.rpc('set_my_age', { p_age: age });
+      if (error) throw error;
+      closeModal();
+      if (data.needs_consent) { location.reload(); return; } // now under 18: show the parental-consent screen
+      const p = me(); if (p) p.age = data.age; // realtime also delivers this
+      toast('הגיל עודכן');
+      requestRender();
     } catch (e) { fail(e); }
   },
   async selectSticker(id) {

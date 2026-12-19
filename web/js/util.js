@@ -81,11 +81,16 @@ const ERRORS = {
   MOMENT_NOT_FOUND: 'התמונה כבר נמחקה.',
   SCREEN_LIMIT: 'הגעתם ל-30 תמונות למסך. מחקו תמונה כדי להעלות חדשה.',
   NOT_YOURS: 'אפשר למחוק רק תמונות שהעליתם.',
+  AGE_NEEDS_ADMIN: 'העלאת גיל למשתתפים מתחת ל-18 נעשית דרך מוביל/ת השבט.',
+  BAD_AGE: 'גיל לא תקין (1–120).',
 };
+// Storage/RLS refusal: in practice the device lost its binding (code used on another device)
+const UNBOUND_MSG = 'הטלפון הזה כבר לא מחובר לפרופיל שלך (הקוד הוזן בטלפון או בדפדפן אחר, או שהונפק לך קוד חדש). היכנסו שוב עם הקוד האישי.';
 export function errMsg(error) {
   const m = String(error?.message || error || '');
   const key = Object.keys(ERRORS).find((k) => m.includes(k));
   if (key) return ERRORS[key];
+  if (/row-level security|row level security/i.test(m)) return UNBOUND_MSG;
   if (/Failed to fetch|NetworkError|network/i.test(m)) return 'אין חיבור לרשת. בדקו קליטה ונסו שוב.';
   return 'משהו השתבש: ' + m.slice(0, 80);
 }

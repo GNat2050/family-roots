@@ -1,5 +1,5 @@
 import { sb } from '../supabase.js';
-import { S, imgUrl, isMaster } from '../store.js';
+import { S, imgUrl, isMaster, ensureBound } from '../store.js';
 import { esc, actions, toast, fail, compressImage, hm, requestRender } from '../util.js';
 
 // Server enforces the same rule in delete_moment(); this only decides whether to show the button
@@ -58,6 +58,7 @@ Object.assign(actions, {
     const btn = document.getElementById('momentBtn');
     btn?.classList.add('opacity-60', 'pointer-events-none');
     try {
+      if (!(await ensureBound())) return;
       toast('מעלה תמונה…');
       const blob = await compressImage(file, 1280); // ~150–300 KB instead of 3–5 MB
       const path = `${S.meId}/moment-${crypto.randomUUID()}.jpg`;

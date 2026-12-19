@@ -5,7 +5,7 @@ profiles + selfies, QR badge scanning, matchmaking chat, live album, a "quartets
 card game with server-enforced scoring, and a hall TV screen.
 
 ## Stack and layout
-- `web/` – static PWA, no build step. Vanilla ES modules, Tailwind play CDN, qrcodejs, jsQR (lazy).
+- `web/` – static PWA, no build step. Vanilla ES modules, Tailwind play CDN, local QR encoder (`js/qr.js`), jsQR (lazy).
   - `js/app.js` boot, auth, hash routing, render loop, event delegation (`data-act`, `data-change`, `data-enter`)
   - `js/store.js` client cache of server state + Supabase realtime + signed photo URLs
   - `js/util.js` `esc()`, toast/modal, error map, image compression, action registry

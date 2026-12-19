@@ -105,6 +105,8 @@ export function showPerson(id, result = null) {
 // ---------- in-app camera scanner ----------
 let stream = null;
 const parseScan = (text) => (String(text).match(/#scan\/([0-9a-f-]{36})/i) || [])[1] || null;
+// Printed name badges carry #join/<code> (so a fresh phone can log in with one scan)
+const parseBadge = (text) => (String(text).match(/#join\/([A-Z2-9]{6})\b/i) || [])[1] || null;
 
 function stopScanner() {
   if (stream) stream.getTracks().forEach((t) => t.stop());
@@ -120,6 +122,17 @@ Object.assign(actions, {
       const { data, error } = await sb.rpc('scan_participant', { p_target: id });
       if (error) throw error;
       showPerson(id, data);
+    } catch (e) { fail(e); }
+  },
+
+  // Scan of a printed badge by a logged-in player: counts as a scan of its owner,
+  // never switches this phone to the owner's profile.
+  async scanCode(code) {
+    try {
+      const { data, error } = await sb.rpc('scan_by_code', { p_code: code });
+      if (error) throw error;
+      if (data.self) { toast('זה התג שלך 🙂'); return; }
+      showPerson(data.target_id, data);
     } catch (e) { fail(e); }
   },
 
@@ -166,10 +179,11 @@ Object.assign(actions, {
         }
       }
       const id = text && parseScan(text);
-      if (id) {
+      const code = text && !id && parseBadge(text);
+      if (id || code) {
         if (navigator.vibrate) navigator.vibrate(60);
         closeModal(); // also stops the camera via onClose
-        actions.scan(id);
+        if (id) actions.scan(id); else actions.scanCode(code);
         return;
       }
       if (text) toast('זה לא תג של הכנס');

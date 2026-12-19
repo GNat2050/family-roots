@@ -1,7 +1,7 @@
 // Client-side mirror of the server state. Server is the source of truth;
 // this cache is filled by loadAll() and patched by realtime change events.
 import { sb } from './supabase.js';
-import { requestRender, initialsAvatar } from './util.js';
+import { requestRender, initialsAvatar, toast } from './util.js';
 
 export const S = {
   kind: null,            // 'participant' | 'viewer'
@@ -157,4 +157,18 @@ async function flushUrls() {
   if (error) { console.warn('signed urls', error); return; }
   for (const d of data) if (d.signedUrl) S.urls.set(d.path, d.signedUrl);
   requestRender();
+}
+
+// ---------- device binding ----------
+// A personal code binds ONE device at a time: entering it elsewhere (another phone, or the iPhone
+// home-screen icon, which has its own storage) unbinds this one. Writes from an unbound device are
+// refused by RLS (storage shows "new row violates row-level security policy"), so check first and
+// send the person back to the login screen with a clear message instead.
+export async function ensureBound() {
+  const { data: who, error } = await sb.rpc('whoami');
+  if (error) throw error;
+  if (who?.kind === S.kind && (who.kind !== 'participant' || who.id === S.meId)) return true;
+  toast('הטלפון הזה כבר לא מחובר לפרופיל שלך (הקוד הוזן בטלפון או בדפדפן אחר, או שהונפק לך קוד חדש). היכנסו שוב עם הקוד האישי.');
+  setTimeout(async () => { await sb.auth.signOut(); location.hash = ''; location.reload(); }, 3500);
+  return false;
 }

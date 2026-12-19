@@ -1,5 +1,5 @@
 import { sb } from './supabase.js';
-import { S, me, isAdmin, loadAll, subscribe, roundLive, serverNow, fullName } from './store.js';
+import { S, me, isAdmin, loadAll, subscribe, roundLive, serverNow, fullName, ensureBound } from './store.js';
 import { actions, setRenderer, requestRender, toast, fail, closeModal, modalIsOpen, mmss } from './util.js';
 import { renderLogin, renderConsent } from './views/login.js';
 import { renderHub } from './views/hub.js';
@@ -111,15 +111,17 @@ async function handleDeepLinks() {
     history.replaceState(null, '', '#qr');
     await actions.scan(arg);
   }
-  if (name === 'join') history.replaceState(null, '', '#hub');
+  if (name === 'join') {
+    history.replaceState(null, '', S.kind === 'participant' && arg ? '#qr' : '#hub');
+    // A printed badge scanned with the phone camera while already logged in: count it as a scan
+    if (S.kind === 'participant' && arg) await actions.scanCode(arg);
+  }
 }
 
 window.addEventListener('hashchange', async () => {
   const { name, arg } = parseHash();
-  // A join link opened while already signed in (e.g. registering a child on a parent's phone)
-  if (name === 'join' && arg && S.loaded) {
-    if (confirm('להתחבר במכשיר הזה כמשתתף אחר? המשתתף הנוכחי יתנתק מהמכשיר.')) { await claim(arg); return; }
-  }
+  // A join link opened while already signed in is treated as scanning that badge (handleDeepLinks).
+  // To switch this phone to another person: Profile → log out, then enter their code.
   if (modalIsOpen()) closeModal();
   render();
   window.scrollTo({ top: 0 });
@@ -202,7 +204,7 @@ let hiddenAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
   if (S.loaded && Date.now() - hiddenAt > 20000) {
-    try { await loadAll(); subscribe(); render(); } catch (e) { console.warn(e); }
+    try { if (!(await ensureBound())) return; await loadAll(); subscribe(); render(); } catch (e) { console.warn(e); }
   }
 });
 

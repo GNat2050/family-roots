@@ -1,5 +1,5 @@
 import { sb } from '../supabase.js';
-import { S, imgUrl, isMaster } from '../store.js';
+import { S, imgUrl, isMaster, ensureBound } from '../store.js';
 import { esc, actions, toast, fail, compressImage, requestRender } from '../util.js';
 
 // Photos for the hall projector: kind='screen' snapshots, shown at random on the TV (tv.js).
@@ -60,6 +60,7 @@ Object.assign(actions, {
     const caption = document.getElementById('screenCaption')?.value || '';
     let ok = 0;
     try {
+      if (!(await ensureBound())) return;
       for (const file of files) { // sequential: venue Wi-Fi, and keeps the 30 cap check simple
         toast(`מעלה ${ok + 1}/${files.length}…`);
         const blob = await compressImage(file, 1280);
