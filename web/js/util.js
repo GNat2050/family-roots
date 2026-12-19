@@ -28,10 +28,11 @@ export const actions = {};
 
 let renderer = null, renderTimer = null;
 export const setRenderer = (fn) => { renderer = fn; };
-// Debounced so a burst of realtime events causes one repaint
+// Throttled, not debounced: at most one repaint per 120 ms, and never starved. (A debounce that
+// restarts on every call never fires while realtime events keep arriving faster than 120 ms.)
 export function requestRender() {
-  clearTimeout(renderTimer);
-  renderTimer = setTimeout(() => renderer && renderer(), 120);
+  if (renderTimer) return;
+  renderTimer = setTimeout(() => { renderTimer = null; if (renderer) renderer(); }, 120);
 }
 
 // ---------- toast / modal ----------
@@ -53,6 +54,21 @@ export function openModal(html, { onClose } = {}) {
 export function closeModal() {
   document.getElementById('modalOverlay').classList.add('hidden');
   if (modalOnClose) { const f = modalOnClose; modalOnClose = null; f(); }
+}
+// In-app yes/no dialog. Used instead of window.confirm(), which some in-app browsers
+// (links opened from social apps) block silently: the button then seems to do nothing.
+export function confirmModal(message, { ok = 'אישור', danger = false } = {}) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    actions._confirmYes = () => { finish(true); closeModal(); };
+    openModal(`
+      <p class="text-sm font-bold text-slate-800 leading-relaxed">${esc(message)}</p>
+      <div class="grid grid-cols-2 gap-2 mt-4">
+        <button data-act="_confirmYes" class="${danger ? 'bg-rose-600' : 'bg-indigo-600'} text-white font-extrabold py-3 rounded-xl text-sm">${esc(ok)}</button>
+        <button data-act="closeModal" class="bg-slate-100 text-slate-700 font-bold py-3 rounded-xl text-sm">ביטול</button>
+      </div>`, { onClose: () => finish(false) });
+  });
 }
 export const modalIsOpen = () => !document.getElementById('modalOverlay').classList.contains('hidden');
 

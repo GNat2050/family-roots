@@ -1,6 +1,6 @@
 import { sb } from '../supabase.js';
 import { S, me, avatar, bname, fullName, ensureBound } from '../store.js';
-import { esc, br, STICKERS, actions, toast, fail, openModal, closeModal, squareImage, requestRender } from '../util.js';
+import { esc, br, STICKERS, actions, toast, fail, openModal, closeModal, squareImage, requestRender, confirmModal } from '../util.js';
 
 const isMinorSocial = (p) => p.age < (S.settings?.social_min_age ?? 16);
 
@@ -194,7 +194,7 @@ Object.assign(actions, {
       </div>`);
   },
   async deleteAvatar() {
-    if (!confirm('למחוק את תמונת הפרופיל? גם הפוסט "סלפי חדש" שלה באלבום יימחק.')) return;
+    if (!(await confirmModal('למחוק את תמונת הפרופיל? גם הפוסט "סלפי חדש" שלה באלבום יימחק.', { ok: '🗑️ מחיקה', danger: true }))) return;
     try {
       const { data, error } = await sb.rpc('delete_avatar');
       if (error) throw error;
@@ -258,7 +258,7 @@ Object.assign(actions, {
     try { await updateMe({ sticker: id }); actions.openSelfie(); } catch (e) { fail(e); }
   },
   async logout() {
-    if (!confirm('להתנתק מהמכשיר? כדי להיכנס שוב תצטרכו את הקוד האישי.')) return;
+    if (!(await confirmModal('להתנתק מהמכשיר? כדי להיכנס שוב תצטרכו את הקוד האישי.', { ok: 'התנתקות' }))) return;
     await sb.auth.signOut();
     location.hash = '';
     location.reload();

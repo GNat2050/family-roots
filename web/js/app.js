@@ -54,6 +54,8 @@ function render() {
   // Don't wipe what the user is typing; repaint once the field loses focus
   const a = document.activeElement;
   if (a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { deferred = true; refreshChat(); return; }
+  // A repaint between finger-down and finger-up replaces the button and the tap is lost
+  if (pointerDownAt && Date.now() - pointerDownAt < 1500) { deferred = true; return; }
   deferred = false;
 
   let { name } = parseHash();
@@ -70,6 +72,11 @@ function render() {
 }
 
 document.addEventListener('focusout', () => { if (deferred) setTimeout(requestRender, 60); });
+let pointerDownAt = 0;
+document.addEventListener('pointerdown', () => { pointerDownAt = Date.now(); }, true);
+const pointerRelease = () => { pointerDownAt = 0; if (deferred) setTimeout(requestRender, 60); }; // after the click has fired
+document.addEventListener('pointerup', pointerRelease, true);
+document.addEventListener('pointercancel', pointerRelease, true);
 
 // ---------- round timer (server-clock based) ----------
 function tickTimers() {

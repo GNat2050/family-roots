@@ -1,10 +1,10 @@
 import { sb } from '../supabase.js';
-import { S, imgUrl, isMaster, ensureBound } from '../store.js';
+import { S, imgUrl, ensureBound } from '../store.js';
+import { canDelete } from './album.js';
 import { esc, actions, toast, fail, compressImage, requestRender } from '../util.js';
 
 // Photos for the hall projector: kind='screen' snapshots, shown at random on the TV (tv.js).
 export const screenPhotos = () => S.snapshots.filter((s) => s.kind === 'screen' && s.image_path);
-const canDelete = (s) => S.kind === 'participant' && (s.author_id === S.meId || isMaster());
 
 export function renderScreen() {
   const photos = screenPhotos();

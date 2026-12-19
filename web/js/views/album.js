@@ -1,9 +1,11 @@
 import { sb } from '../supabase.js';
 import { S, imgUrl, isMaster, ensureBound } from '../store.js';
-import { esc, actions, toast, fail, compressImage, hm, requestRender } from '../util.js';
+import { esc, actions, toast, fail, compressImage, hm, requestRender, confirmModal } from '../util.js';
 
-// Server enforces the same rule in delete_moment(); this only decides whether to show the button
-const canDelete = (s) => S.kind === 'participant' && (s.author_id === S.meId || isMaster());
+// Server enforces the same rule in delete_moment(); this only decides whether to show the button.
+// Players: only photos they uploaded (album 'guest' / hall-screen 'screen'). Master: any, for moderation.
+export const canDelete = (s) => S.kind === 'participant'
+  && (isMaster() || (s.author_id === S.meId && (s.kind === 'guest' || s.kind === 'screen')));
 
 export function renderAlbum() {
   const moments = S.snapshots.filter((s) => s.kind !== 'screen'); // projector-only photos live in the "למסך" tab
@@ -81,7 +83,7 @@ Object.assign(actions, {
       ? (mine ? 'למחוק את התמונה מהמסך?' : `למחוק את התמונה של ${s.author_label} מהמסך?`)
       : (mine ? 'למחוק את התמונה מהאלבום? הנקודות שקיבלת עליה יבוטלו, ותוכל/י להעלות תמונה אחרת במקומה.'
               : `למחוק את התמונה של ${s.author_label}? הנקודות שקיבל/ה עליה יבוטלו.`);
-    if (!confirm(msg)) return;
+    if (!(await confirmModal(msg, { ok: '🗑️ מחיקה', danger: true }))) return;
     try {
       const { data, error } = await sb.rpc('delete_moment', { p_id: id });
       if (error) throw error;
