@@ -122,6 +122,11 @@ export const mmss = (ms) => {
   return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 };
 export const safeHandle = (h) => String(h || '').replace(/[^A-Za-z0-9._]/g, '');
+// LinkedIn: the server stores only the profile slug; mirror its filter and always build the real URL
+export const linkedinUrl = (slug) => {
+  const s = String(slug || '').replace(/[^\p{L}\p{N}_%-]/gu, '');
+  return s ? `https://www.linkedin.com/in/${s}/` : '';
+};
 
 // Initials avatar (no external image hosts)
 export function initialsAvatar(p) {

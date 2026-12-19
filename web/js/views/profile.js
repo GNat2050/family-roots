@@ -1,6 +1,6 @@
 import { sb } from '../supabase.js';
 import { S, me, avatar, bname, fullName, ensureBound } from '../store.js';
-import { esc, br, STICKERS, actions, toast, fail, openModal, closeModal, squareImage, requestRender, confirmModal } from '../util.js';
+import { esc, br, STICKERS, actions, toast, fail, openModal, closeModal, squareImage, requestRender, confirmModal, linkedinUrl } from '../util.js';
 
 const isMinorSocial = (p) => p.age < (S.settings?.social_min_age ?? 16);
 
@@ -43,7 +43,8 @@ export function renderProfile() {
             <div class="flex gap-2 mt-3">
               <button data-act="editSocials" class="flex-1 bg-gradient-to-l from-pink-500 to-purple-600 text-white text-xs font-bold py-2 px-3 rounded-xl truncate">📷 ${esc(m.instagram ? '@' + m.instagram : 'חבר אינסטגרם')}</button>
               <button data-act="editSocials" class="flex-1 bg-blue-600 text-white text-xs font-bold py-2 px-3 rounded-xl truncate">📘 ${esc(m.facebook || 'חבר פייסבוק')}</button>
-            </div>`}
+            </div>
+            <button data-act="editSocials" class="w-full mt-2 bg-[#0a66c2] text-white text-xs font-bold py-2 px-3 rounded-xl truncate">💼 ${m.linkedin ? 'LinkedIn מחובר ✓' : 'חבר LinkedIn'}</button>`}
         </div>
       </div>
 
@@ -149,6 +150,9 @@ Object.assign(actions, {
           <input id="mInsta" dir="ltr" value="${esc(m.instagram)}" placeholder="username" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm" /></label>
         <label class="block"><span class="text-xs font-bold text-slate-700 block mb-1">שם בפייסבוק</span>
           <input id="mFb" value="${esc(m.facebook)}" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm" /></label>
+        <label class="block"><span class="text-xs font-bold text-slate-700 block mb-1">פרופיל LinkedIn</span>
+          <input id="mLi" dir="ltr" value="${esc(m.linkedin ? linkedinUrl(m.linkedin) : '')}" placeholder="https://www.linkedin.com/in/..." class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+          <span class="text-[11px] text-slate-500 block mt-1">מדביקים את הקישור לפרופיל (באפליקציית LinkedIn: הפרופיל שלי ← ··· ← שיתוף פרופיל ← העתקת קישור)</span></label>
         <div class="flex gap-2 pt-1">
           <button data-act="saveSocials" class="flex-1 bg-indigo-600 text-white font-extrabold py-2.5 rounded-xl text-xs">שמירה</button>
           <button data-act="closeModal" class="px-4 py-2.5 bg-slate-100 text-slate-600 font-bold rounded-xl text-xs">ביטול</button>
@@ -160,6 +164,7 @@ Object.assign(actions, {
       await updateMe({
         instagram: document.getElementById('mInsta').value.trim().replace(/^@/, ''),
         facebook: document.getElementById('mFb').value.trim(),
+        linkedin: document.getElementById('mLi').value.trim(), // server keeps only the /in/<slug> part
       });
       closeModal(); toast('הקישורים נשמרו');
     } catch (e) { fail(e); }

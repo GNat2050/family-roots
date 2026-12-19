@@ -1,6 +1,6 @@
 import { sb } from '../supabase.js';
 import { S, me, P, avatar, imgUrl, bname, bshort, fullName, scanCount, hasScanned } from '../store.js';
-import { esc, br, actions, toast, fail, openModal, closeModal, loadScript, safeHandle } from '../util.js';
+import { esc, br, actions, toast, fail, openModal, closeModal, loadScript, safeHandle, linkedinUrl } from '../util.js';
 import { APP_URL } from '../config.js';
 import { drawQR } from '../qr.js';
 
@@ -73,6 +73,7 @@ export function showPerson(id, result = null) {
         : 'כבר סרקתם את התג הזה')
     : (foreign ? 'שבט אחר' : 'אותו שבט');
   const insta = safeHandle(t.instagram);
+  const linkedin = linkedinUrl(t.linkedin);
 
   openModal(`
     <div class="text-center">
@@ -92,6 +93,8 @@ export function showPerson(id, result = null) {
         <div class="text-[11px] font-black text-indigo-800 mb-1">💬 משפט פתיחה</div>
         <p class="text-xs font-bold text-slate-800">${esc(opener)}</p>
       </div>
+      ${linkedin ? `
+        <a href="${esc(linkedin)}" target="_blank" rel="noopener" class="mt-3 flex items-center justify-center gap-2 bg-[#0a66c2] text-white text-sm font-extrabold py-2.5 rounded-xl">💼 הפרופיל של ${esc(t.first_name)} ב-LinkedIn</a>` : ''}
       ${(insta || t.facebook) ? `
         <div class="flex gap-2 mt-3">
           ${insta ? `<a href="https://instagram.com/${insta}" target="_blank" rel="noopener" class="flex-1 bg-pink-600 text-white text-xs font-bold py-2 rounded-xl" dir="ltr">📷 @${esc(insta)}</a>` : ''}
