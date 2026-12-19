@@ -1,5 +1,5 @@
 import { sb } from '../supabase.js';
-import { S, me, P, avatar, bname, bshort, fullName, scanCount, hasScanned } from '../store.js';
+import { S, me, P, avatar, imgUrl, bname, bshort, fullName, scanCount, hasScanned } from '../store.js';
 import { esc, br, actions, toast, fail, openModal, closeModal, loadScript, safeHandle } from '../util.js';
 import { APP_URL } from '../config.js';
 import { drawQR } from '../qr.js';
@@ -77,7 +77,9 @@ export function showPerson(id, result = null) {
   openModal(`
     <div class="text-center">
       <div class="inline-block px-3 py-1 rounded-full text-xs font-black mb-2 ${foreign ? 'bg-amber-400 text-slate-950' : 'bg-emerald-100 text-emerald-800'}">${badge}</div>
-      <img src="${esc(avatar(t))}" alt="" class="w-20 h-20 rounded-2xl object-cover mx-auto border-4 border-indigo-100 shadow-md" />
+      ${imgUrl(t.avatar_path)
+        ? `<img src="${esc(imgUrl(t.avatar_path))}" alt="${esc(fullName(t))}" class="w-full max-w-[18rem] aspect-square rounded-3xl object-cover mx-auto border-4 border-indigo-100 shadow-md bg-slate-200" />`
+        : `<img src="${esc(avatar(t))}" alt="" class="w-20 h-20 rounded-2xl object-cover mx-auto border-4 border-indigo-100 shadow-md" />`}
       <h3 class="text-xl font-black text-slate-900 mt-2">${esc(fullName(t))}</h3>
       <p class="text-xs font-bold text-indigo-700">${esc(bname(t.branch_id))}${t.generation ? ' • ' + esc(t.generation) : ''}</p>
       ${t.bio ? `<p class="text-xs text-slate-600 mt-1">${esc(t.bio)}</p>` : ''}

@@ -33,9 +33,9 @@ export function renderMatch() {
           const n = unread(u.id);
           return `
             <div class="bg-white rounded-3xl p-4 card-shadow border border-slate-100">
-              <div class="flex items-center gap-3">
-                <img src="${esc(avatar(u))}" alt="" class="w-14 h-14 rounded-2xl object-cover border border-slate-200" />
-                <div class="min-w-0">
+              <button data-act="showPerson" data-arg="${u.id}" aria-label="הפרופיל של ${esc(fullName(u))}" class="w-full flex items-center gap-3 text-right">
+                <img src="${esc(avatar(u))}" alt="" class="w-14 h-14 rounded-2xl object-cover border border-slate-200 shrink-0" />
+                <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-1.5">
                     <h3 class="font-black text-sm text-slate-900 truncate">${esc(fullName(u))}</h3>
                     <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${br(u.branch_id).light}">${esc(bshort(u.branch_id))}</span>
@@ -43,7 +43,8 @@ export function renderMatch() {
                   <p class="text-[11px] text-slate-500 truncate">גיל ${u.age}${u.profession ? ' • ' + esc(u.profession) : ''}</p>
                   <div class="mt-1 inline-block bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg">✨ ${esc(reason)}</div>
                 </div>
-              </div>
+                <span class="text-slate-300 text-lg shrink-0" aria-hidden="true">◀</span>
+              </button>
               <div class="flex gap-2 mt-3 pt-3 border-t border-slate-100">
                 <button data-act="openChat" data-arg="${u.id}" class="flex-1 bg-indigo-600 text-white text-xs font-extrabold py-2 rounded-xl">💬 צ׳ט${n ? ` (${n})` : ''}</button>
                 <button data-act="markMet" data-arg="${u.id}" ${met ? 'disabled' : ''}
