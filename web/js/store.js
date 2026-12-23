@@ -16,6 +16,8 @@ export const S = {
   scans: [],
   meetings: [],
   messages: [],
+  matchRound: null,      // latest matching round (סבב שידוכים)
+  matchSuggestions: [],  // my suggestions in that round (RLS: own rows only)
   tables: [],
   invites: [],
   audit: [],
@@ -37,6 +39,18 @@ export const scanCount = (pid) => S.scans.filter((s) => s.scanner_id === pid).le
 export const hasScanned = (a, b) => S.scans.some((s) => s.scanner_id === a && s.target_id === b);
 export const hasMet = (a, b) => S.meetings.some((m) => m.participant_id === a && m.other_id === b);
 export const myTable = () => S.tables.find((t) => t.participant_id === S.meId)?.table_no;
+export const matchLive = () => !!(S.matchRound && !S.matchRound.ended
+  && new Date(S.matchRound.ends_at).getTime() > serverNow());
+export const myMatches = () => (S.matchRound
+  ? S.matchSuggestions.filter((m) => m.round_id === S.matchRound.id && m.participant_id === S.meId)
+      .sort((a, b) => b.score - a.score)
+  : []);
+// Did I scan this person during the current matching round?
+// During a live round, the card of someone suggested to me hides service/profession/hobbies:
+// that is the "secret" the hint asks us to crack in conversation.
+export const matchSecret = (otherId) => matchLive() && myMatches().some((m) => m.other_id === otherId);
+export const foundInRound = (otherId) => !!S.matchRound && S.scans.some((s) => s.scanner_id === S.meId
+  && s.target_id === otherId && new Date(s.created_at) >= new Date(S.matchRound.started_at));
 export const roundLive = () => !!(S.settings?.round_active && S.settings.round_ends_at
   && new Date(S.settings.round_ends_at).getTime() > serverNow());
 
@@ -80,6 +94,7 @@ export async function loadAll() {
   S.messages = S.kind === 'participant'
     ? await q(sb.from('messages').select('*').order('created_at').limit(1000)) : [];
   await loadTables();
+  await loadMatches();
   if (isAdmin()) await loadAdmin();
   await syncClock();
   S.loaded = true;
@@ -90,6 +105,13 @@ export async function loadTables() {
   S.tables = await q(sb.from('table_assignments').select('*').eq('round_number', S.settings.round_number));
 }
 
+export async function loadMatches() {
+  const [round] = await q(sb.from('match_rounds').select('*').order('id', { ascending: false }).limit(1));
+  S.matchRound = round || null;
+  S.matchSuggestions = round && S.kind === 'participant'
+    ? await q(sb.from('match_suggestions').select('*').eq('round_id', round.id).eq('participant_id', S.meId)) : [];
+}
+
 export async function loadAdmin() {
   S.invites = await q(sb.from('invites').select('*'));
   S.audit = await q(sb.from('audit_log').select('*').order('created_at', { ascending: false }).limit(100));
@@ -97,7 +119,8 @@ export async function loadAdmin() {
 
 // ---------- realtime ----------
 const LIVE_TABLES = ['participants', 'cards', 'snapshots', 'feed', 'event_settings',
-                     'messages', 'table_assignments', 'scans', 'meetings', 'branches'];
+                     'messages', 'table_assignments', 'scans', 'meetings', 'branches',
+                     'match_rounds', 'match_suggestions'];
 let channel = null;
 
 export function subscribe() {
@@ -148,10 +171,22 @@ function apply(table, { eventType, new: n, old: o }) {
     case 'snapshots':    del ? (S.snapshots = S.snapshots.filter((s) => s.id !== o.id)) : upsertById(S.snapshots, n); break;
     case 'feed':         if (!del) { S.feed.unshift(n); S.feed.length = Math.min(S.feed.length, 40); } break;
     case 'messages':     if (!del) S.messages.push(n); break;
-    case 'scans':        if (!del) S.scans.push(n); break;
-    case 'meetings':     if (!del) S.meetings.push(n); break;
+    case 'scans':        del ? (S.scans = S.scans.filter((s) => !(s.scanner_id === o.scanner_id && s.target_id === o.target_id)))
+                             : S.scans.push(n); break;
+    case 'meetings':     del ? (S.meetings = S.meetings.filter((m) => !(m.participant_id === o.participant_id && m.other_id === o.other_id)))
+                             : S.meetings.push(n); break;
     case 'table_assignments':
       if (!del && n.round_number === S.settings.round_number) S.tables.push(n);
+      break;
+    case 'match_rounds':
+      if (del) { if (S.matchRound && o.id === S.matchRound.id) { S.matchRound = null; S.matchSuggestions = []; } break; }
+      // a new round's suggestions are written in the same transaction: reread them in one go
+      if (!del && (!S.matchRound || n.id > S.matchRound.id)) { S.matchRound = n; loadMatches().then(requestRender); }
+      else if (!del && S.matchRound && n.id === S.matchRound.id) S.matchRound = n;
+      break;
+    case 'match_suggestions':
+      if (!del && n.participant_id === S.meId && S.matchRound && n.round_id === S.matchRound.id
+          && !S.matchSuggestions.some((m) => m.other_id === n.other_id && m.round_id === n.round_id)) S.matchSuggestions.push(n);
       break;
     case 'event_settings': {
       const prevRound = S.settings?.round_number;

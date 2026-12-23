@@ -1,5 +1,5 @@
 import { sb } from './supabase.js';
-import { S, me, isAdmin, loadAll, subscribe, roundLive, serverNow, fullName, ensureBound, resyncSoon } from './store.js';
+import { S, me, isAdmin, loadAll, subscribe, roundLive, serverNow, fullName, ensureBound, resyncSoon, matchLive } from './store.js';
 import { actions, setRenderer, requestRender, toast, fail, closeModal, modalIsOpen, mmss } from './util.js';
 import { renderLogin, renderConsent } from './views/login.js';
 import { renderHub } from './views/hub.js';
@@ -84,7 +84,14 @@ function tickTimers() {
   let text = '--:--';
   if (s?.round_active && s.round_ends_at) text = mmss(new Date(s.round_ends_at).getTime() - serverNow());
   document.querySelectorAll('[data-timer]').forEach((el) => { el.textContent = text; });
+  const mr = S.matchRound;
+  const mtext = mr && !mr.ended ? mmss(new Date(mr.ends_at).getTime() - serverNow()) : '00:00';
+  document.querySelectorAll('[data-match-timer]').forEach((el) => { el.textContent = mtext; });
+  // the round just ran out: repaint once so the suggestion panel closes everywhere
+  const live = matchLive();
+  if (live !== lastMatchLive) { lastMatchLive = live; requestRender(); }
 }
+let lastMatchLive = false;
 setInterval(tickTimers, 1000);
 setInterval(() => { if (S.loaded && (parseHash().name === 'tv' || S.kind === 'viewer')) { advanceSpotlight(); requestRender(); } }, 10000);
 

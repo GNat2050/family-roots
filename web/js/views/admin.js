@@ -1,5 +1,5 @@
 import { sb } from '../supabase.js';
-import { S, me, isMaster, loadAdmin, loadParticipants, bshort, bname, fullName, scanCount, imgUrl, avatar } from '../store.js';
+import { S, me, isMaster, loadAll, loadAdmin, loadParticipants, loadMatches, matchLive, bshort, bname, fullName, scanCount, imgUrl, avatar } from '../store.js';
 import { esc, actions, toast, fail, openModal, closeModal, download, hm, qrDataUrl, requestRender, confirmModal } from '../util.js';
 import { APP_URL } from '../config.js';
 import { badgeUrl } from './qr.js';
@@ -111,6 +111,30 @@ function renderSetup(master, m) {
         <button data-act="stageSnapshot" class="bg-rose-600 text-white font-extrabold py-2 rounded-xl text-xs">📸 רגע מהבמה</button>
       </div>
       <p class="text-[11px] text-slate-500">ההגרלה וחלוקת הקלפים כוללות רק משתתפים שהתחברו (${[...S.participants.values()].filter((p) => p.auth_uid).length}). קלפים במערכת: ${S.cards.size}.</p>
+    `) : ''}
+
+    ${master ? box(`
+      <h3 class="font-black text-sm text-slate-900">🔄 איפוס ניקוד לפני תחילת המשחק</h3>
+      <p class="text-[11px] text-slate-500">מאפס את הנקודות והרביעיות של כולם, ומוחק את היסטוריית הסריקות, המפגשים וסבבי השידוכים – כדי שאפשר יהיה לצבור הכול מחדש.
+        לא נוגע בפרופילים, תמונות, אלבום, צ׳טים וקלפים. מומלץ להוריד קודם גיבוי (תשורות והורדות ← גיבוי JSON).</p>
+      <button data-act="resetScores" class="w-full bg-white border-2 border-rose-300 text-rose-700 font-extrabold py-2.5 rounded-xl text-sm">🔄 איפוס הניקוד של כולם</button>
+    `) : ''}
+
+    ${master ? box(`
+      <h3 class="font-black text-sm text-slate-900">🧩 סבב שידוכים</h3>
+      <p class="text-[11px] text-slate-500">כל שחקן מגיל 16 שמחובר לאפליקציה מקבל הצעות לאנשים שיש לו איתם מכנה משותף – שירות צבאי, תחביב או מקצוע – בהפרש גילאים של עד 15 שנה.
+        ההצעות לא מגלות מה משותף. סריקת ה-QR של התאמה במהלך הסבב נותנת רמז לפצח בשיחה.</p>
+      ${matchLive() ? `<div class="bg-fuchsia-50 border border-fuchsia-200 text-fuchsia-900 rounded-xl px-3 py-2 text-sm font-black flex justify-between"><span>סבב #${S.matchRound.id} פעיל</span><span data-match-timer>--:--</span></div>` : ''}
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <label class="block"><span class="font-bold text-slate-500 block mb-1">דקות לסבב</span>
+          <input id="mrMinutes" type="number" min="1" max="60" value="5" class="w-full border border-slate-200 rounded-xl px-2 py-2 font-bold" /></label>
+        <label class="block"><span class="font-bold text-slate-500 block mb-1">הצעות לכל שחקן</span>
+          <input id="mrPer" type="number" min="1" max="10" value="3" class="w-full border border-slate-200 rounded-xl px-2 py-2 font-bold" /></label>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <button data-act="startMatchRound" class="col-span-2 bg-fuchsia-600 text-white font-extrabold py-3 rounded-xl text-sm shadow">🧩 הפעלת סבב שידוכים</button>
+        <button data-act="endMatchRound" ${matchLive() ? '' : 'disabled'} class="bg-slate-200 text-slate-800 font-bold py-3 rounded-xl text-xs">⏹️ סיום</button>
+      </div>
     `) : ''}
 
     ${master ? box(`
@@ -314,6 +338,37 @@ Object.assign(actions, {
       toast(`סבב #${r.round} הוזנק: ${r.players} שחקנים ב-${r.tables} שולחנות`);
     } catch (e) { fail(e); }
   },
+  async resetScores() {
+    const n = [...S.participants.values()].filter((p) => p.score > 0).length;
+    if (!(await confirmModal(`לאפס את הניקוד של כל המשתתפים (${n} עם נקודות כרגע)? גם הסריקות, המפגשים וסבבי השידוכים יימחקו. אי אפשר לבטל את הפעולה.`, { ok: '🔄 איפוס לכולם', danger: true }))) return;
+    try {
+      const r = await rpc('admin_reset_scores');
+      await loadAll(); requestRender();
+      toast(`הניקוד אופס (${r.players} שחקנים, ${r.scans} סריקות נמחקו)`);
+    } catch (e) { fail(e); }
+  },
+
+  async startMatchRound() {
+    const v = (id) => parseInt(document.getElementById(id).value, 10);
+    const minutes = v('mrMinutes') || 5, per = v('mrPer') || 3;
+    if (matchLive() && !(await confirmModal('יש סבב שידוכים פעיל. לסיים אותו ולהתחיל סבב חדש עם התאמות חדשות?', { ok: 'סבב חדש' }))) return;
+    try {
+      const r = await rpc('admin_start_match_round', { p_minutes: minutes, p_per_player: per });
+      await loadMatches(); requestRender();
+      openModal(`
+        <h3 class="font-black text-base text-slate-900 mb-2">🧩 סבב שידוכים #${r.round} התחיל (${minutes} דק׳)</h3>
+        <ul class="text-sm space-y-1 text-slate-700">
+          <li>שחקנים מגיל 16 שמחוברים: <b>${r.eligible}</b></li>
+          <li>קיבלו התאמות: <b>${r.players_matched}</b> (סה״כ ${r.suggestions} הצעות)</li>
+          <li>בלי התאמה בסבב הזה: <b>${r.players_without_match}</b>${r.players_without_match ? ' – בדרך כלל כי חסרים להם תחביבים / מקצוע / שירות בפרופיל' : ''}</li>
+        </ul>
+        <button data-act="closeModal" class="w-full mt-3 bg-fuchsia-600 text-white font-extrabold py-2.5 rounded-xl text-xs">סגירה</button>`);
+    } catch (e) { fail(e); }
+  },
+  async endMatchRound() {
+    try { await rpc('admin_end_match_round'); await loadMatches(); requestRender(); toast('סבב השידוכים הסתיים'); } catch (e) { fail(e); }
+  },
+
   async endRound() { try { await rpc('admin_end_round'); toast('הסבב הסתיים'); } catch (e) { fail(e); } },
   async dealCards() {
     if (!confirm('לחלק מחדש את כל הקלפים בין המשתתפים המחוברים? חלוקה קיימת תוחלף.')) return;

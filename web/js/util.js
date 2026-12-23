@@ -99,6 +99,7 @@ const ERRORS = {
   NOT_YOURS: 'אפשר למחוק רק תמונות שהעליתם.',
   AGE_NEEDS_ADMIN: 'העלאת גיל למשתתפים מתחת ל-18 נעשית דרך מוביל/ת השבט.',
   BAD_AGE: 'גיל לא תקין (1–120).',
+  BAD_ROUND_SETTINGS: 'משך הסבב 1–60 דקות, ועד 10 הצעות לשחקן.',
   NOT_DUPLICATE: 'שני המשתתפים לא באותו שם, ולכן זו לא כפילות.',
   DUP_ACTIVE: 'אי אפשר למחוק את הרשומה הזו: היא מחוברת לטלפון, צברה נקודות או שיש לה הרשאת ניהול.',
   NOT_FOUND: 'המשתתף לא נמצא. רעננו את המסך.',
@@ -125,6 +126,13 @@ export const mmss = (ms) => {
   return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 };
 export const safeHandle = (h) => String(h || '').replace(/[^A-Za-z0-9._]/g, '');
+// Category of a matching-round hint -> what the player is told (never the shared value itself)
+export const MATCH_HINTS = {
+  army: '🎖️ משהו משותף מהשירות הצבאי',
+  hobby: '🎯 תחביב משותף',
+  profession: '💼 עיסוק או מקצוע דומה',
+};
+
 // LinkedIn: the server stores only the profile slug; mirror its filter and always build the real URL
 export const linkedinUrl = (slug) => {
   const s = String(slug || '').replace(/[^\p{L}\p{N}_%-]/gu, '');

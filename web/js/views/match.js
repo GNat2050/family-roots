@@ -1,5 +1,5 @@
 import { sb } from '../supabase.js';
-import { S, me, P, avatar, bname, bshort, fullName, hasMet } from '../store.js';
+import { S, me, P, avatar, bname, bshort, fullName, hasMet, matchLive, myMatches, foundInRound, matchSecret } from '../store.js';
 import { esc, br, actions, toast, fail, openModal, hm } from '../util.js';
 
 const minorChat = (a, b) => Math.min(a.age, b.age) < (S.settings?.social_min_age ?? 16);
@@ -26,9 +26,11 @@ export function renderMatch() {
         <h2 class="font-black text-base">💬 שידוכים וצ׳ט</h2>
         <p class="text-xs text-purple-100 mt-1">קרובים משבטים אחרים שיש לך איתם מכנה משותף או חיבור בין-דורי</p>
       </div>
+      ${renderMatchRound(m)}
       ${candidates.length === 0 ? '<p class="text-center text-xs text-slate-500 py-6">עוד אין משתתפים משבטים אחרים.</p>' : ''}
       <div class="space-y-3">
         ${candidates.map(({ u, reason }) => {
+          const secret = matchSecret(u.id);
           const met = hasMet(m.id, u.id);
           const n = unread(u.id);
           return `
@@ -40,8 +42,8 @@ export function renderMatch() {
                     <h3 class="font-black text-sm text-slate-900 truncate">${esc(fullName(u))}</h3>
                     <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${br(u.branch_id).light}">${esc(bshort(u.branch_id))}</span>
                   </div>
-                  <p class="text-[11px] text-slate-500 truncate">גיל ${u.age}${u.profession ? ' • ' + esc(u.profession) : ''}</p>
-                  <div class="mt-1 inline-block bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg">✨ ${esc(reason)}</div>
+                  <p class="text-[11px] text-slate-500 truncate">גיל ${u.age}${u.profession && !secret ? ' • ' + esc(u.profession) : ''}</p>
+                  <div class="mt-1 inline-block bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg">${secret ? '🧩 ההתאמה שלך בסבב – סרקו כדי לקבל רמז' : '✨ ' + esc(reason)}</div>
                 </div>
                 <span class="text-slate-300 text-lg shrink-0" aria-hidden="true">◀</span>
               </button>
@@ -55,6 +57,43 @@ export function renderMatch() {
             </div>`;
         }).join('')}
       </div>
+    </div>`;
+}
+
+// ---------- matching round (סבב שידוכים) ----------
+function renderMatchRound(m) {
+  if (!matchLive()) return '';
+  const head = `
+    <div class="flex items-center justify-between">
+      <h3 class="font-black text-base">🧩 סבב שידוכים פעיל</h3>
+      <span class="bg-white/20 font-mono font-black px-2.5 py-1 rounded-xl" data-match-timer>--:--</span>
+    </div>`;
+  if (m.age < 16) {
+    return `<div class="bg-gradient-to-l from-fuchsia-600 to-purple-700 text-white rounded-3xl p-4 shadow-md">${head}
+      <p class="text-xs mt-1 opacity-90">סבב השידוכים מיועד לגילאי 16 ומעלה. בינתיים אפשר לסרוק קרובים ולצבור נקודות 🙂</p></div>`;
+  }
+  const list = myMatches().map((x) => P(x.other_id)).filter(Boolean);
+  return `
+    <div class="bg-gradient-to-l from-fuchsia-600 to-purple-700 text-white rounded-3xl p-4 shadow-md space-y-3">
+      ${head}
+      ${list.length ? `
+        <p class="text-xs opacity-90">ל${list.length === 1 ? 'אדם הזה' : 'אנשים האלה'} ולך יש משהו משותף. מצאו אותם באולם וסרקו את ה-QR שלהם – תקבלו רמז מה לפצח בשיחה.</p>
+        <div class="space-y-2">
+          ${list.map((u) => {
+            const found = foundInRound(u.id);
+            return `
+              <div class="bg-white/95 text-slate-900 rounded-2xl p-2.5 flex items-center gap-3">
+                <img src="${esc(avatar(u))}" alt="" class="w-12 h-12 rounded-xl object-cover shrink-0" />
+                <div class="min-w-0 flex-1">
+                  <div class="font-black text-sm truncate">${esc(fullName(u))}</div>
+                  <div class="text-[11px] text-slate-500">${esc(bshort(u.branch_id))} • גיל ${u.age}</div>
+                </div>
+                ${found ? '<span class="text-emerald-700 font-black text-xs shrink-0">✅ נמצא</span>' : '<span class="text-fuchsia-700 font-bold text-[11px] shrink-0">🔎 לחפש</span>'}
+              </div>`;
+          }).join('')}
+        </div>
+        <button data-act="openScanner" class="w-full bg-white text-fuchsia-700 font-black py-2.5 rounded-xl text-sm">📷 סריקת QR של ההתאמה</button>`
+      : '<p class="text-xs opacity-90">בסבב הזה לא נמצאה לך התאמה. כדאי להוסיף תחביבים, מקצוע ושירות בפרופיל – זה מה שמחבר בין אנשים בסבב הבא.</p>'}
     </div>`;
 }
 

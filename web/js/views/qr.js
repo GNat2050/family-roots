@@ -1,6 +1,6 @@
 import { sb } from '../supabase.js';
-import { S, me, P, avatar, imgUrl, bname, bshort, fullName, scanCount, hasScanned } from '../store.js';
-import { esc, br, actions, toast, fail, openModal, closeModal, loadScript, safeHandle, linkedinUrl } from '../util.js';
+import { S, me, P, avatar, imgUrl, bname, bshort, fullName, scanCount, hasScanned, matchLive, matchSecret } from '../store.js';
+import { esc, br, actions, toast, fail, openModal, closeModal, loadScript, safeHandle, linkedinUrl, MATCH_HINTS } from '../util.js';
 import { APP_URL } from '../config.js';
 import { drawQR } from '../qr.js';
 
@@ -67,12 +67,15 @@ export function mountQR() {
 }
 
 // ---------- person card after a scan ----------
-export function showPerson(id, result = null) {
+export function showPerson(id, result = null, hint = null) {
   const m = me(), t = P(id);
   if (!t) return;
   const foreign = t.branch_id !== m.branch_id;
-  const shared = m.hobbies.filter((h) => t.hobbies.some((x) => x.toLowerCase() === h.toLowerCase()));
-  const opener = shared.length
+  // Live matching round + this person is my match: keep service/profession/hobbies for the conversation
+  const secret = !!hint?.suggested || matchSecret(id);
+  const shared = secret ? [] : m.hobbies.filter((h) => t.hobbies.some((x) => x.toLowerCase() === h.toLowerCase()));
+  const opener = secret ? `היי ${t.first_name}! המערכת אומרת שיש לנו משהו משותף – בוא/י נגלה מה 🧩`
+    : shared.length
     ? `היי ${t.first_name}! ראיתי שגם את/ה בעניין של ${shared[0]} – איך התחלת עם זה?`
     : t.facts.length ? `היי ${t.first_name}! שמעתי שיש עליך עובדה מפתיעה – מותר לי לנחש? 🤔` : `היי ${t.first_name}! מאיזה צד של המשפחה את/ה?`;
   const badge = result
@@ -89,15 +92,24 @@ export function showPerson(id, result = null) {
       ${imgUrl(t.avatar_path)
         ? `<img src="${esc(imgUrl(t.avatar_path))}" alt="${esc(fullName(t))}" class="w-full max-w-[18rem] aspect-square rounded-3xl object-cover mx-auto border-4 border-indigo-100 shadow-md bg-slate-200" />`
         : `<img src="${esc(avatar(t))}" alt="" class="w-20 h-20 rounded-2xl object-cover mx-auto border-4 border-indigo-100 shadow-md" />`}
+      ${hint?.suggested ? `
+        <div class="bg-gradient-to-l from-fuchsia-600 to-purple-700 text-white rounded-2xl p-3 mt-3 text-right shadow">
+          <div class="font-black text-base">🧩 יש לכם משהו לפצח!</div>
+          <ul class="text-sm font-bold mt-1 space-y-0.5">${hint.categories.map((c) => `<li>${MATCH_HINTS[c] || '✨ מכנה משותף'}</li>`).join('')}</ul>
+          <p class="text-[11px] opacity-90 mt-1">גלו בשיחה מה בדיוק משותף לכם 😉</p>
+          ${hint.points ? `<div class="mt-1.5 bg-white/20 rounded-xl px-2 py-1 text-sm font-black">🏆 +${hint.points} נק׳ על מציאת ההתאמה!</div>` : ''}
+        </div>` : ''}
       <h3 class="text-xl font-black text-slate-900 mt-2">${esc(fullName(t))}</h3>
       <p class="text-xs font-bold text-indigo-700">${esc(bname(t.branch_id))}${t.generation ? ' • ' + esc(t.generation) : ''}</p>
       ${t.bio ? `<p class="text-xs text-slate-600 mt-1">${esc(t.bio)}</p>` : ''}
-      ${(t.profession || t.army) ? `
+      ${secret ? `
+        <div class="bg-slate-100 rounded-2xl p-3 mt-3 text-xs text-slate-600 font-bold">🔒 השירות, העיסוק והתחביבים מוסתרים בזמן סבב השידוכים – זה מה שצריך לפצח בשיחה. הם יופיעו שוב בסיום הסבב.</div>` : ''}
+      ${!secret && (t.profession || t.army) ? `
         <div class="grid grid-cols-2 gap-2 mt-3 text-right text-xs">
           ${t.profession ? `<div class="bg-slate-50 p-2 rounded-xl border border-slate-100 ${t.army ? '' : 'col-span-2'}"><div class="text-[10px] text-slate-400 font-bold">💼 מקצוע / עיסוק</div><div class="font-bold text-slate-800">${esc(t.profession)}</div></div>` : ''}
           ${t.army ? `<div class="bg-slate-50 p-2 rounded-xl border border-slate-100 ${t.profession ? '' : 'col-span-2'}"><div class="text-[10px] text-slate-400 font-bold">🎖️ שירות / מסגרת</div><div class="font-bold text-slate-800">${esc(t.army)}</div></div>` : ''}
         </div>` : ''}
-      ${t.hobbies.length ? `
+      ${!secret && t.hobbies.length ? `
         <div class="flex flex-wrap justify-center gap-1.5 mt-2">${t.hobbies.map((h) => `<span class="bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold px-2 py-0.5 rounded-full">#${esc(h)}</span>`).join('')}</div>` : ''}
       ${t.facts.length ? `
         <div class="bg-amber-50 rounded-2xl p-3 mt-3 text-right border border-amber-200">
@@ -122,6 +134,16 @@ export function showPerson(id, result = null) {
     </div>`);
 }
 
+// During a live matching round: the shared categories with this person, if they were suggested.
+// Best effort - a failure here must never block the scan itself.
+async function matchHint(id) {
+  if (!matchLive()) return null;
+  try {
+    const { data, error } = await sb.rpc('match_hint', { p_other: id });
+    return error ? null : data;
+  } catch { return null; }
+}
+
 // ---------- in-app camera scanner ----------
 let stream = null;
 const parseScan = (text) => (String(text).match(/#scan\/([0-9a-f-]{36})/i) || [])[1] || null;
@@ -141,7 +163,7 @@ Object.assign(actions, {
     try {
       const { data, error } = await sb.rpc('scan_participant', { p_target: id });
       if (error) throw error;
-      showPerson(id, data);
+      showPerson(id, data, await matchHint(id));
     } catch (e) { fail(e); }
   },
 
@@ -152,7 +174,7 @@ Object.assign(actions, {
       const { data, error } = await sb.rpc('scan_by_code', { p_code: code });
       if (error) throw error;
       if (data.self) { toast('זה התג שלך 🙂'); return; }
-      showPerson(data.target_id, data);
+      showPerson(data.target_id, data, await matchHint(data.target_id));
     } catch (e) { fail(e); }
   },
 

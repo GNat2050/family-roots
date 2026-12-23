@@ -1,4 +1,4 @@
-import { S, me, isAdmin, bshort, fullName, myTable, roundLive } from '../store.js';
+import { S, me, isAdmin, bshort, fullName, myTable, roundLive, matchLive, myMatches } from '../store.js';
 import { esc, br } from '../util.js';
 
 export function renderHub() {
@@ -39,6 +39,10 @@ export function renderHub() {
           <span class="text-xs font-black text-indigo-700">⭐ ${m.score} נק׳</span>
         </div>
         <h2 class="text-lg font-black text-slate-900">${esc(S.settings.event_name)}</h2>
+        ${matchLive() && m.age >= 16 ? `
+          <a href="#match" class="mt-2 flex items-center justify-between bg-fuchsia-100 border border-fuchsia-300 rounded-xl px-3 py-2 text-sm font-black text-fuchsia-900">
+            <span>🧩 סבב שידוכים פעיל${myMatches().length ? ` • ${myMatches().length} התאמות בשבילך` : ''} • <span data-match-timer>--:--</span></span><span>◀</span>
+          </a>` : ''}
         ${roundLive() && table ? `
           <a href="#game" class="mt-2 flex items-center justify-between bg-amber-100 border border-amber-300 rounded-xl px-3 py-2 text-sm font-black text-amber-900">
             <span>סבב #${S.settings.round_number} פעיל • השולחן שלך: ${table}</span><span>◀</span>
