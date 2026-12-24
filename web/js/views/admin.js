@@ -1,6 +1,6 @@
 import { sb } from '../supabase.js';
 import { S, me, isMaster, loadAll, loadAdmin, loadParticipants, loadMatches, matchLive, bshort, bname, fullName, scanCount, imgUrl, avatar } from '../store.js';
-import { esc, actions, toast, fail, openModal, closeModal, download, hm, qrDataUrl, requestRender, confirmModal } from '../util.js';
+import { esc, actions, toast, fail, openModal, closeModal, download, hm, qrDataUrl, requestRender, confirmModal, openPrintWindow, showPrintable } from '../util.js';
 import { APP_URL } from '../config.js';
 import { badgeUrl } from './qr.js';
 
@@ -234,8 +234,8 @@ function renderExport() {
     ${box(`
       <h3 class="font-black text-base text-slate-900">🎁 הורדות</h3>
       ${[
-        ['exportBadges', '🏷️ תגי שם לענידה (90×55 מ״מ)', 'שם גדול + QR לצפייה בכרטיס השחקן בלבד • 10 לדף A4', 'from-indigo-600 to-purple-700 text-white'],
-        ['exportEntryCards', '🔑 כרטיסי כניסה אישיים (90×55 מ״מ)', 'QR וקוד שמכניסים לאפליקציה • לחלוקה בכניסה, לא לענידה', 'from-rose-600 to-rose-800 text-white'],
+        ['exportBadges', '🏷️ תגי שם לענידה – הדפסה (90×55 מ״מ)', 'שם גדול + QR לצפייה בכרטיס השחקן בלבד • 10 לדף A4', 'from-indigo-600 to-purple-700 text-white'],
+        ['exportEntryCards', '🔑 כרטיסי כניסה אישיים – הדפסה (90×55 מ״מ)', 'QR וקוד שמכניסים לאפליקציה • לחלוקה בכניסה, לא לענידה', 'from-rose-600 to-rose-800 text-white'],
         ['exportBook', '📖 ספר זיכרונות (HTML)', 'גביעים, טבלת משתתפים וכל תמונות האלבום', 'from-pink-600 to-rose-700 text-white'],
         ['exportCerts', '🏅 תעודות הוקרה להדפסה', 'תעודה לכל משתתף עם התמונה וההישגים', 'from-amber-500 to-orange-600 text-slate-950'],
         ['exportJson', '💾 גיבוי נתונים מלא (JSON)', 'לשמירה לפני מחיקת הנתונים מהשרת', 'from-slate-700 to-slate-900 text-white'],
@@ -281,10 +281,10 @@ const docHead = (title, css) => `<!DOCTYPE html><html lang="he" dir="rtl"><head>
 const sortedPeople = () => [...S.participants.values()]
   .sort((a, b) => a.branch_id - b.branch_id || a.first_name.localeCompare(b.first_name, 'he'));
 
-function printCards(filename, title, cards) {
+function printCards(filename, title, cards, w = openPrintWindow()) {
   const sheets = [];
   for (let i = 0; i < cards.length; i += 10) sheets.push(`<section class="s">${cards.slice(i, i + 10).join('')}</section>`);
-  download(filename, `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="UTF-8">
+  showPrintable(w, filename, `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="UTF-8">
 <title>${esc(title)}</title>
 <style>
   @page { size: A4; margin: 0; }
@@ -327,7 +327,7 @@ function printCards(filename, title, cards) {
     while ((el.scrollWidth > el.parentElement.clientWidth || el.scrollHeight > el.clientHeight + 2 && el.classList.contains('en')) && px > 12)
       el.style.fontSize = (--px) + 'px';
   });
-</script></body></html>`, 'text/html');
+</script></body></html>`);
 }
 
 Object.assign(actions, {
@@ -589,6 +589,7 @@ Object.assign(actions, {
   },
 
   async exportBook() {
+    const w = openPrintWindow(); // before any await, or the browser blocks the window
     toast('מכין את הספר… (התמונות מוטמעות, זה לוקח כמה שניות)');
     const people = [...S.participants.values()].sort((a, b) => b.score - a.score);
     const avatars = await Promise.all(people.map((p) => toDataUrl(avatar(p))));
@@ -603,10 +604,11 @@ Object.assign(actions, {
       <h2>📸 רגעים מהכנס</h2>
       ${shots.map((s) => `<div class="card">${s.data ? `<img class="shot" src="${s.data}"/>` : ''}<p><strong>${esc(s.caption)}</strong></p><small>${esc(s.author_label)} • ${hm(s.created_at)}</small></div>`).join('')}
       </body></html>`;
-    download('family-keepsake-book.html', html, 'text/html');
+    showPrintable(w, 'family-keepsake-book.html', html);
   },
 
   async exportCerts() {
+    const w = openPrintWindow();
     toast('מכין תעודות…');
     const people = [...S.participants.values()].sort((a, b) => a.branch_id - b.branch_id);
     const avatars = await Promise.all(people.map((p) => toDataUrl(avatar(p))));
@@ -618,7 +620,7 @@ Object.assign(actions, {
         <p><strong>${p.score} נקודות • ${scanCount(p.id)} חיבורי QR • ${p.quartets_won} רביעיות</strong></p>
         ${p.hobbies.length ? `<p><em>${esc(p.hobbies.join(', '))}</em></p>` : ''}<p>${esc(S.settings.event_name)}</p></div>`).join('')
       + '</body></html>';
-    download('family-certificates.html', html, 'text/html');
+    showPrintable(w, 'family-certificates.html', html);
   },
 
   async exportJson() {

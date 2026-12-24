@@ -186,6 +186,38 @@ export function download(filename, content, mime) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
+// Printable pages (badges, entry cards, certificates, keepsake book) open in a NEW WINDOW with a
+// print / save-as-PDF bar, instead of downloading an .html file: a blob download does nothing in
+// an iPhone home-screen app and is hard to open from a phone's downloads folder.
+// Call openPrintWindow() synchronously inside the click (browsers block pop-ups opened later,
+// e.g. after an await), then showPrintable() when the page is ready.
+const PRINT_BAR = `<div class="pbar" style="position:sticky;top:0;z-index:9;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px;background:#1e1b4b;color:#fff;font:700 14px Arial,sans-serif" dir="rtl">
+  <button onclick="window.print()" style="font:900 16px Arial,sans-serif;padding:10px 18px;border:0;border-radius:12px;background:#fbbf24;color:#1e1b4b;cursor:pointer">🖨️ הדפסה / שמירה כ-PDF</button>
+  <span>בהדפסה: גודל בפועל / Scale 100% • לשמירת קובץ: יעד ההדפסה „שמירה כ-PDF”</span>
+</div><style>@media print { .pbar { display: none !important; } }</style>`;
+
+export function openPrintWindow() {
+  const w = window.open('', '_blank');
+  if (w) {
+    try { w.document.write('<!DOCTYPE html><meta charset="UTF-8"><title>מכין…</title><body dir="rtl" style="font:700 18px Arial,sans-serif;padding:40px;text-align:center">⏳ מכין את הקובץ להדפסה…</body>'); w.document.close(); } catch { /* cross-origin quirk: ignore */ }
+  }
+  return w;
+}
+
+export function showPrintable(w, filename, html) {
+  const page = html.replace(/<body([^>]*)>/i, (m) => m + PRINT_BAR);
+  const blob = new Blob([page], { type: 'text/html' });
+  if (w && !w.closed) {
+    const url = URL.createObjectURL(blob);
+    w.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000); // keep alive while the window is in use
+    toast('נפתח בחלון חדש – משם מדפיסים או שומרים כ-PDF');
+  } else {
+    download(filename, blob); // pop-up blocked: fall back to a file download
+    toast('החלון נחסם בדפדפן – הקובץ הורד במקום. פתחו אותו מתיקיית ההורדות.');
+  }
+}
+
 export function loadScript(src) {
   return new Promise((resolve, reject) => {
     if (document.querySelector(`script[src="${src}"]`)) return resolve();
